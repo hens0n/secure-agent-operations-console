@@ -54,3 +54,47 @@ def test_draft_detail_returns_compiled_markdown_and_transcript() -> None:
     assert body["control_runs"][0]["control_id"] == "AC-2"
     assert body["control_runs"][0]["note"]["coverage"] == "partially_addressed"
     assert any(tc["tool_name"] == "search_policy" for tc in body["control_runs"][0]["tool_calls"])
+
+
+def test_reviewer_can_approve_a_draft() -> None:
+    with _client() as c:
+        draft_id = _seed_a_draft(c)  # already acting as carol
+        r = c.post(f"/api/reviews/{draft_id}/approve")
+    assert r.status_code == 200
+    assert r.json()["decision"] == "approve"
+    assert r.json()["decided_by"] == "carol"
+
+
+def test_operator_cannot_approve_a_draft() -> None:
+    with _client() as c:
+        draft_id = _seed_a_draft(c)
+        c.post("/api/identity/act-as", json={"username": "alice"})
+        r = c.post(f"/api/reviews/{draft_id}/approve")
+    assert r.status_code == 403
+
+
+def test_double_approve_returns_conflict() -> None:
+    with _client() as c:
+        draft_id = _seed_a_draft(c)
+        first = c.post(f"/api/reviews/{draft_id}/approve")
+        assert first.status_code == 200
+        second = c.post(f"/api/reviews/{draft_id}/approve")
+    assert second.status_code == 409
+
+
+def test_approve_unknown_draft_returns_404() -> None:
+    with _client() as c:
+        c.post("/api/identity/act-as", json={"username": "carol"})
+        r = c.post("/api/reviews/does-not-exist/approve")
+    assert r.status_code == 404
+
+
+def test_approve_marks_task_finalized() -> None:
+    with _client() as c:
+        draft_id = _seed_a_draft(c)
+        detail = c.get(f"/api/reviews/{draft_id}").json()
+        task_id = detail["task_id"]
+        c.post(f"/api/reviews/{draft_id}/approve")
+        c.post("/api/identity/act-as", json={"username": "alice"})
+        status_resp = c.get(f"/api/tasks/{task_id}")
+    assert status_resp.json()["status"] == "finalized"

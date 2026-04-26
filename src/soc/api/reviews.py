@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, sessionmaker
 
-from soc.identity.session import get_current_user, get_session_factory
+from soc.identity.session import get_current_user, get_session_factory, require_role
 from soc.store.models import (
     ControlRun,
     Draft,
     PolicyEvent,
+    ReviewDecision,
     Run,
     Task,
     ToolCall,
@@ -157,5 +158,49 @@ def get_draft(
             compiled_markdown=draft.compiled_markdown,
             control_runs=cr_out,
         )
+    finally:
+        db.close()
+
+
+class ApproveOut(BaseModel):
+    draft_id: str
+    decision: str
+    decided_by: str
+
+
+@router.post("/{draft_id}/approve", response_model=ApproveOut, status_code=status.HTTP_200_OK)
+def approve_draft(
+    draft_id: str,
+    user: Annotated[User, Depends(require_role("reviewer"))],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> ApproveOut:
+    db = factory()
+    try:
+        draft = db.get(Draft, draft_id)
+        if draft is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Unknown draft")
+        if draft.status != "awaiting_review":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=f"Draft is not awaiting review (status={draft.status})",
+            )
+        draft.status = "approved"
+        db.add(
+            ReviewDecision(
+                draft_id=draft.id,
+                decision="approve",
+                comment=None,
+                edited_markdown=None,
+                actor_user_id=user.id,
+                actor_role=user.role,
+            )
+        )
+        run = db.get(Run, draft.run_id)
+        if run is not None:
+            task = db.get(Task, run.task_id)
+            if task is not None:
+                task.status = "finalized"
+        db.commit()
+        return ApproveOut(draft_id=draft.id, decision="approve", decided_by=user.username)
     finally:
         db.close()
