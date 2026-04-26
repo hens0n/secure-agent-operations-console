@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from soc.api.reviews import router as reviews_router
 from soc.api.tasks import router as tasks_router
 from soc.config import get_settings
 from soc.identity.routes import router as identity_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Secure Agent Operations Console", version="0.1.0", lifespan=lifespan)
     app.include_router(identity_router)
     app.include_router(tasks_router)
+    app.include_router(reviews_router)
 
     @app.get("/api/health")
     async def health() -> JSONResponse:
