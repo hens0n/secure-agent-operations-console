@@ -7,4 +7,9 @@ describe("App", () => {
     render(<App />);
     expect(screen.getByText("Secure Agent Operations Console")).toBeInTheDocument();
   });
+
+  it("renders a shadcn Button", () => {
+    render(<App />);
+    expect(screen.getByRole("button", { name: /shadcn button works/i })).toBeInTheDocument();
+  });
 });
