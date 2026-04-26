@@ -1,15 +1,28 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { App } from "./App";
 
+beforeEach(() => {
+  global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input.toString();
+    if (url.endsWith("/api/identity/me")) {
+      return new Response(null, { status: 401 });
+    }
+    if (url.endsWith("/api/identity/users")) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+});
+
 describe("App", () => {
-  it("renders the title", () => {
+  it("renders the header title", async () => {
     render(<App />);
-    expect(screen.getByText("Secure Agent Operations Console")).toBeInTheDocument();
+    expect(await screen.findByText("Secure Agent Operations Console")).toBeInTheDocument();
   });
 
-  it("renders a shadcn Button", () => {
+  it("prompts the user to choose an identity when not signed in", async () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /shadcn button works/i })).toBeInTheDocument();
+    expect(await screen.findByText(/choose a user/i)).toBeInTheDocument();
   });
 });
