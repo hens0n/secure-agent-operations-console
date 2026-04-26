@@ -12,6 +12,7 @@ from soc.identity.routes import router as identity_router
 from soc.logging import configure_logging
 from soc.store.db import init_db, make_engine, make_session_factory, session_scope
 from soc.store.seed import seed_all
+from soc.worker import TaskWorker
 
 
 @asynccontextmanager
@@ -23,10 +24,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     factory = make_session_factory(engine)
     with session_scope(factory) as db:
         seed_all(db, settings)
+    worker = TaskWorker()
+    await worker.start()
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = factory
-    yield
+    app.state.worker = worker
+    try:
+        yield
+    finally:
+        await worker.stop()
 
 
 def create_app() -> FastAPI:
