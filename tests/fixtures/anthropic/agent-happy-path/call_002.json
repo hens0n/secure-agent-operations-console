@@ -1,0 +1,23 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_003",
+      "name": "submit_review_note",
+      "input": {
+        "control_id": "AC-2",
+        "coverage": "partially_addressed",
+        "summary": "The policy addresses provisioning, review, and termination but does not establish a process for managing shared/group account credentials (AC-2(j)).",
+        "citations": [
+          { "chunk_id": "sample-access-management#3.-account-provisioning", "quote": "All requests for system access must be approved by the requestor's manager and the system owner before provisioning." },
+          { "chunk_id": "sample-access-management#6.-termination", "quote": "On termination, IAM disables all accounts within 24 hours" }
+        ],
+        "gaps": ["No process for issuing, managing, or revoking shared/group account credentials (AC-2(j))."],
+        "confidence": "medium"
+      }
+    }
+  ],
+  "input_tokens": 280,
+  "output_tokens": 100
+}
