@@ -1,0 +1,41 @@
+{
+  "family": "AC",
+  "family_title": "Access Control",
+  "controls": [
+    {
+      "id": "AC-2",
+      "title": "Account Management",
+      "text": "The organization manages information system accounts, including identifying account types, establishing conditions for group and role membership, identifying authorized users, and reviewing accounts.",
+      "assessment_objectives": [
+        "AC-2(a): account types are identified",
+        "AC-2(b): group and role memberships have established conditions",
+        "AC-2(c): authorized users are identified",
+        "AC-2(d): account creation is approved by designated personnel",
+        "AC-2(e): accounts are created, enabled, modified, disabled, and removed in accordance with documented procedures",
+        "AC-2(f): account use is monitored",
+        "AC-2(g): account managers are notified when accounts are no longer required",
+        "AC-2(h): access is authorized and the system is configured to enforce that authorization",
+        "AC-2(i): accounts are reviewed for compliance with account management requirements at an organization-defined frequency",
+        "AC-2(j): a process for issuing, managing, and revoking shared/group account credentials is established when such accounts are deployed"
+      ]
+    },
+    {
+      "id": "AC-3",
+      "title": "Access Enforcement",
+      "text": "The system enforces approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+      "assessment_objectives": [
+        "AC-3(a): approved authorizations are enforced",
+        "AC-3(b): logical access is consistent with the access control policy"
+      ]
+    },
+    {
+      "id": "AC-6",
+      "title": "Least Privilege",
+      "text": "The organization employs the principle of least privilege, allowing only authorized accesses for users which are necessary to accomplish assigned tasks.",
+      "assessment_objectives": [
+        "AC-6(a): least privilege is employed",
+        "AC-6(b): privileged accounts are restricted to authorized personnel"
+      ]
+    }
+  ]
+}
