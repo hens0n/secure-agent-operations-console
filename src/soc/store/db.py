@@ -15,11 +15,12 @@ from soc.store.models import Base
 def make_engine(settings: Settings) -> Engine:
     """Create the SQLAlchemy engine, ensuring the SQLite directory exists."""
     url = settings.database_url
-    if url.startswith("sqlite:///"):
+    if url.startswith("sqlite:///") and ":memory:" not in url:
         db_path = Path(url.replace("sqlite:///", "", 1))
         if not db_path.is_absolute():
-            db_path = settings.project_root / db_path
+            db_path = (settings.project_root / db_path).resolve()
         db_path.parent.mkdir(parents=True, exist_ok=True)
+        url = f"sqlite:///{db_path}"
     return create_engine(url, future=True)
 
 
