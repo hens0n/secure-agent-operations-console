@@ -1,0 +1,18 @@
+services:
+  soc:
+    build: .
+    image: soc:dev
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DATABASE_URL: sqlite:////app/data/soc.db
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-6}
+      MAX_ITERATIONS_PER_CONTROL: ${MAX_ITERATIONS_PER_CONTROL:-4}
+    volumes:
+      - soc_data:/app/data
+
+volumes:
+  soc_data:
