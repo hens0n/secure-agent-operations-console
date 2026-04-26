@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from soc.config import Settings
+from soc.llm.anthropic_client import CassetteLLM
+from soc.orchestrator import OrchestratorContext, run_task
+from soc.store.models import Draft, PolicyEvent, Task, ToolCall, User
+from soc.store.seed import seed_users
+
+
+def _make_task(db: Session, control_ids: list[str]) -> Task:
+    seed_users(db)
+    alice = db.query(User).filter(User.username == "alice").one()
+    task = Task(
+        policy_id="sample-access-management",
+        control_ids=control_ids,
+        submitted_by_user_id=alice.id,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def test_orchestrator_runs_happy_path_and_writes_draft(
+    settings: Settings, db: Session
+) -> None:
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-happy-path"
+    ctx = OrchestratorContext(settings=settings, llm=CassetteLLM(cassette_dir))
+    task = _make_task(db, ["AC-2"])
+
+    run_task(db=db, task=task, ctx=ctx)
+
+    db.refresh(task)
+    assert task.status == "awaiting_review"
+    drafts = db.query(Draft).all()
+    assert len(drafts) == 1
+    assert "AC-2" in drafts[0].compiled_markdown
+    assert "partially_addressed" in drafts[0].compiled_markdown
+
+
+def test_orchestrator_records_blocked_tool_as_policy_event(
+    settings: Settings, db: Session
+) -> None:
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-blocked-then-recover"
+    ctx = OrchestratorContext(settings=settings, llm=CassetteLLM(cassette_dir))
+    task = _make_task(db, ["AC-2"])
+
+    run_task(db=db, task=task, ctx=ctx)
+
+    blocked = db.query(PolicyEvent).filter(PolicyEvent.kind == "tool_blocked").all()
+    assert len(blocked) == 1
+    assert blocked[0].detail_json["tool_name"] == "shell_exec"
+    bad_calls = db.query(ToolCall).filter(ToolCall.allowed.is_(False)).all()
+    assert len(bad_calls) == 1
