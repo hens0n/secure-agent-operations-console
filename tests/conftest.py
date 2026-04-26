@@ -1,14 +1,23 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+import os
+import tempfile
 from pathlib import Path
 
-import pytest
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, sessionmaker
+_TEST_DB_DIR = Path(tempfile.mkdtemp(prefix="soc-test-"))
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{_TEST_DB_DIR / 'soc.db'}")
 
-from soc.config import Settings
-from soc.store.db import init_db, make_engine, make_session_factory
+# The env override above must run before any `soc` imports so that
+# `get_settings()` (which reads env via pydantic-settings, cached with lru_cache)
+# observes the test database URL when `create_app()` is invoked from tests.
+from collections.abc import Iterator  # noqa: E402
+
+import pytest  # noqa: E402
+from sqlalchemy.engine import Engine  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
+
+from soc.config import Settings  # noqa: E402
+from soc.store.db import init_db, make_engine, make_session_factory  # noqa: E402
 
 
 @pytest.fixture

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from soc.config import get_settings
+from soc.identity.routes import router as identity_router
 from soc.logging import configure_logging
 from soc.store.db import init_db, make_engine, make_session_factory, session_scope
 from soc.store.seed import seed_all
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Secure Agent Operations Console", version="0.1.0", lifespan=lifespan)
+    app.include_router(identity_router)
 
     @app.get("/api/health")
     async def health() -> JSONResponse:
