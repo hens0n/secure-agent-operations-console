@@ -207,6 +207,9 @@ frontend/dist/
 
 # Docker
 .docker-volumes/
+
+# Worktrees (project-local isolated workspaces)
+.worktrees/
 ```
 
 - [ ] **Step 2: Write `pyproject.toml`**
