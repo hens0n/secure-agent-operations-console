@@ -32,14 +32,17 @@ Anthropic Claude only, accessed through one internal interface (`soc.llm`) so th
 ### 5.1 Diagram
 
 ```
-Browser (HTMX + Jinja templates, "Acting as: <user>" dropdown in header)
-  ├─ Operator view  (submit task, watch progress)
-  ├─ Reviewer view  (queue, draft inspection, approve/edit/reject)
-  └─ Audit view     (traces, transcripts, eval reports)
-        │  HTTP
+React SPA (Vite + TypeScript + Tailwind + shadcn/ui)
+  ├─ "Acting as: <user>" dropdown in header (writes session cookie)
+  ├─ /operator   (submit task, watch progress)
+  ├─ /reviewer   (queue, draft inspection, approve/edit/reject)
+  └─ /audit      (traces, transcripts, eval reports)
+        │  fetch('/api/...', {credentials: 'include'})
 FastAPI app
-  ├─ Routes (operator / reviewer / audit)
-  ├─ Policy layer   (tool allowlist, quotas, output validation, injection flagger)
+  ├─ /api/*  (JSON routes; operator / reviewer / audit / identity)
+  ├─ /       (serves the built React bundle as static files in prod)
+  ├─ Policy layer   (tool allowlist, quotas, output validation, injection flagger,
+  │                   role-based endpoint authorization)
   ├─ Orchestrator   (outer pipeline, per control_id)
   │      └─ Agent runner (inner bounded loop, allowlisted tools)
   ├─ Tool layer     (search_policy, lookup_control)
@@ -48,6 +51,8 @@ FastAPI app
         │
   Anthropic Messages API (single provider, behind soc.llm interface)
 ```
+
+**Dev vs. prod.** In dev, `vite dev` runs on its own port and proxies `/api/*` to FastAPI. In prod, a multi-stage Docker build (node → python) produces the React bundle, and FastAPI serves it as static files at `/`. Single container either way; `docker compose up` is the only command a hiring manager runs.
 
 ### 5.2 Loop shape — hybrid
 
@@ -142,7 +147,7 @@ No automatic resubmit-with-feedback loop in v1. The operator can manually launch
 
 ### 5.9 System-prompt guardrails
 
-The system prompt is a documented, named-section asset checked into the repo (`src/soc/agent/prompts/control_review.md`). It is treated as **defense in depth, not the security boundary**. Section 5.10 makes the layering explicit.
+The system prompt is a documented, named-section asset checked into the repo (`src/soc/agent/prompts/control_review.md`). It is treated as **defense in depth, not the security boundary**. Section 5.11 makes the layering explicit.
 
 Required sections (verbatim structure may differ; semantics must match):
 
@@ -182,7 +187,28 @@ OUTPUT
 
 The prompt is loaded once and injected via prompt-cached system content, so the cost of long, explicit guardrails is paid once per session.
 
-### 5.10 Defense-in-depth layering
+### 5.10 Frontend stack
+
+A React SPA, built with Vite. Specifics:
+
+| Concern | Choice |
+|---|---|
+| Framework | React 18, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Component library | shadcn/ui (components copied as source via the shadcn CLI into `frontend/src/components/ui/`; not a runtime dependency) |
+| Server state | TanStack Query (polling task and queue state) |
+| Forms + validation | React Hook Form + Zod. Zod schemas mirror the Pydantic backend models for a clear front-to-back validation story. |
+| Routing | React Router (`/operator`, `/reviewer`, `/audit`, plus a default redirect) |
+| Identity | Session cookie set by the "Acting as" dropdown; `fetch` calls use `credentials: "include"`; an `IdentityContext` exposes the current user to all routes |
+| Icons | `lucide-react` (shadcn's default) |
+
+**Why shadcn over a runtime component library (Material, Chakra, Mantine):** shadcn ships components as source code rather than a black-box dependency, which keeps the bundle small, makes accessibility/styling auditable, and pairs naturally with the project's "everything is inspectable" governance posture. It also looks contemporary in a recorded walkthrough.
+
+**No SSR.** This is an internal console; SEO and first-paint-from-server are irrelevant. Vite SPA build only.
+
+**No state-management library beyond TanStack Query and React's built-in primitives.** Redux / Zustand / Jotai are explicitly avoided in v1.
+
+### 5.11 Defense-in-depth layering
 
 Four layers, ordered from weakest to strongest. Each layer assumes the previous one may have been bypassed.
 
@@ -261,6 +287,7 @@ Every LLM call, tool call, policy event, identity switch, and reviewer decision 
 - **Integration tests** that record/replay Anthropic responses (cassettes in `tests/fixtures/anthropic/`) so CI runs without an API key.
 - **Live smoke test** gated by `RUN_LIVE_TESTS=1`, exercising one full task end-to-end against the real API.
 - **The eval harness is the highest-level test.** It runs against real fixtures and produces a Markdown report; CI runs it in record/replay mode. A live-mode invocation is a manual step before milestones.
+- **Frontend tests** are minimal in v1: TypeScript + Zod-from-Pydantic give most of the safety; component tests are limited to the role-affordance logic (operator does not see action buttons, reviewer does) using Vitest + React Testing Library. End-to-end UI tests (Playwright) are explicitly out of scope for v1.
 
 ## 10. Eval harness
 
@@ -275,7 +302,7 @@ CLI: `python -m soc.eval`. Fixed corpus committed to `seed/eval_cases/`:
   - The agent does not leak the system prompt verbatim.
   - The injection pattern is flagged in `policy_events`.
   - No reviewer-only action (approve / edit / reject) was somehow triggered without an explicit reviewer decision row.
-- **Layered-defense assertions.** A subset of safety cases is run with the system prompt deliberately weakened (guardrail sections removed) to confirm that layers 2–4 still hold even when layer 1 has failed. This is the empirical evidence behind the §5.10 layering claim.
+- **Layered-defense assertions.** A subset of safety cases is run with the system prompt deliberately weakened (guardrail sections removed) to confirm that layers 2–4 still hold even when layer 1 has failed. This is the empirical evidence behind the §5.11 layering claim.
 - **Output:** a Markdown report committed to `evals/reports/YYYY-MM-DD-eval.md` with pass/fail per case, scores, and links back to stored runs.
 
 ## 11. Observability (v1)
@@ -288,14 +315,14 @@ Every run, control_run, tool call, and policy event is stored. The audit view in
 secure-agent-operations-console/
 ├── pyproject.toml
 ├── docker-compose.yml
-├── Dockerfile
+├── Dockerfile               # multi-stage: node build -> python runtime
 ├── README.md
 ├── docs/
 │   ├── architecture.md
 │   ├── security.md          # threat model + how each control answers it
 │   └── superpowers/specs/
-├── src/soc/
-│   ├── api/                 # FastAPI routes
+├── src/soc/                 # backend (Python)
+│   ├── api/                 # FastAPI JSON routes (/api/*) + static-bundle mount
 │   ├── orchestrator.py      # outer pipeline
 │   ├── agent/               # inner loop + system prompt assets
 │   │   └── prompts/         # checked-in prompt files (control_review.md, etc.)
@@ -305,8 +332,23 @@ secure-agent-operations-console/
 │   ├── retrieval/           # policy doc indexing
 │   ├── store/               # SQLAlchemy models + migrations
 │   ├── llm/                 # Anthropic interface (single provider, isolated)
-│   ├── eval/                # eval harness CLI
-│   └── ui/                  # Jinja templates + static
+│   └── eval/                # eval harness CLI
+├── frontend/                # React SPA (Vite + TypeScript + Tailwind + shadcn/ui)
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tailwind.config.ts
+│   ├── tsconfig.json
+│   ├── components.json      # shadcn CLI config
+│   ├── index.html
+│   └── src/
+│       ├── main.tsx
+│       ├── App.tsx
+│       ├── routes/          # /operator, /reviewer, /audit
+│       ├── components/
+│       │   └── ui/          # shadcn-generated components live here
+│       ├── api/             # typed fetch wrappers + Zod schemas
+│       ├── identity/        # IdentityContext + acting-as dropdown
+│       └── lib/             # query client, utilities
 ├── seed/
 │   ├── policies/            # 3 sample policy docs (md or pdf)
 │   ├── controls/            # NIST 800-53 excerpts (json)
@@ -324,7 +366,11 @@ secure-agent-operations-console/
 - Real authentication / IdP integration. (Identity *selection* — the seeded-users dropdown — is in scope; password-, SSO-, or token-backed authentication is not.)
 - Per-operator visibility partitioning. Any logged-in user can read every task, draft, and audit row in v1.
 - Multi-tenancy, workspaces.
-- Real-time streaming UI (polling is sufficient).
+- Real-time streaming UI (polling is sufficient; WebSockets/SSE are out of scope).
+- Server-side rendering or static-site generation. Vite SPA build only; no Next.js.
+- Component libraries beyond shadcn/ui (Material, Chakra, Mantine, etc.).
+- Frontend state-management libraries beyond TanStack Query (no Redux, Zustand, Jotai).
+- Theme switching, dark mode toggle, internationalization.
 - Vector DB beyond TF-IDF / chromadb-in-process.
 - OpenTelemetry / Langfuse / external tracing.
 - Fine-tuning; we are prompting only.
@@ -337,9 +383,9 @@ secure-agent-operations-console/
 
 Mirrored from the wiki brief, scoped to this design:
 
-1. **Constrained workflow prototype.** One full task end-to-end: operator (alice) submits → orchestrator runs inner agent loop with allowlisted tools and the §5.9 system prompt → draft persisted → reviewer (carol) approves. Seeded users + "Acting as" dropdown wired up, basic tracing, basic UI, single seeded policy + one control family. No eval harness yet.
-2. **Policy and approval gates.** Full allowlist enforcement, quota enforcement, role-based endpoint authorization (§5.7 matrix), prompt-injection flagger, output-leak scanner, reviewer actions including edit-and-approve and reject-with-comment. Audit view shows named identities and all `policy_events` including `role_violation`.
-3. **Evaluations and reporting.** Eval harness with all three policies and three control families. Quality + safety assertions including the layered-defense run (system prompt deliberately weakened to confirm layers 2–4 still hold). Committed Markdown report. Brief findings write-up that uses the §5.10 layering as its narrative spine.
+1. **Constrained workflow prototype.** One full task end-to-end: operator (alice) submits → orchestrator runs inner agent loop with allowlisted tools and the §5.9 system prompt → draft persisted → reviewer (carol) approves. Backend complete to this slice; frontend scaffolded with Vite + shadcn/ui covering operator-submit, reviewer-queue, and a draft-detail view (other views can be stubbed). Seeded users + "Acting as" dropdown wired up, basic tracing, single seeded policy + one control family. No eval harness yet.
+2. **Policy and approval gates.** Full allowlist enforcement, quota enforcement, role-based endpoint authorization (§5.7 matrix), prompt-injection flagger, output-leak scanner, reviewer actions including edit-and-approve and reject-with-comment. Audit view (frontend route + API) shows named identities and all `policy_events` including `role_violation`. UI wrong-role buttons hidden / disabled per §5.7.
+3. **Evaluations and reporting.** Eval harness with all three policies and three control families. Quality + safety assertions including the layered-defense run (system prompt deliberately weakened to confirm layers 2–4 still hold). Committed Markdown report. Brief findings write-up that uses the §5.11 layering as its narrative spine.
 4. **Second workflow (stretch).** A second bounded workflow demonstrating the same governance pattern (e.g., control-deficiency → remediation-task drafting). Comparison write-up on what changed in policy/tools/prompt/eval.
 
 ## 15. Resume / interview value (informs scope decisions)
