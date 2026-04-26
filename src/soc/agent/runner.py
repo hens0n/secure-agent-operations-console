@@ -183,8 +183,9 @@ def run_agent(
                 continue
             try:
                 result = registered.fn(**tu.input)
-            except TypeError as exc:
-                result = {"error": f"bad arguments: {exc}"}
+            except Exception as exc:  # loop must survive any tool failure
+                log.warning("agent.tool.error", tool=tu.name, error=str(exc))
+                result = {"error": f"tool failed: {exc}"}
             tool_calls.append(
                 ToolCallRecord(
                     name=tu.name, args=dict(tu.input), result=result, allowed=True

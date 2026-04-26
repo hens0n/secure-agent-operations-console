@@ -63,3 +63,48 @@ def test_blocked_tool_is_rejected_and_run_continues(settings: Settings) -> None:
     assert "shell_exec" in result.blocked_tool_attempts
     blocked = [c for c in result.tool_calls if not c.allowed]
     assert blocked and blocked[0].name == "shell_exec"
+
+
+def test_tool_raising_exception_is_caught_and_recorded() -> None:
+    from soc.agent.runner import AgentRunRequest, run_agent
+    from soc.llm.anthropic_client import CassetteLLM
+    from soc.llm.types import ToolDefinition
+    from soc.tools.registry import RegisteredTool, ToolRegistry
+
+    def _raises(*, x: int) -> dict[str, object]:
+        raise ValueError(f"boom at x={x}")
+
+    broken = RegisteredTool(
+        definition=ToolDefinition(
+            name="broken_tool",
+            description="Always raises.",
+            input_schema={
+                "type": "object",
+                "properties": {"x": {"type": "integer"}},
+                "required": ["x"],
+            },
+        ),
+        fn=_raises,
+    )
+    registry = ToolRegistry()
+    registry.register(broken)
+
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-tool-raises"
+    llm = CassetteLLM(cassette_dir)
+
+    result = run_agent(
+        request=AgentRunRequest(
+            control_id="AC-2",
+            system_prompt="(test prompt)",
+            user_prompt="Try the broken tool.",
+            max_iterations=4,
+        ),
+        llm=llm,
+        registry=registry,
+    )
+    assert result.note is not None  # recovered via cassette call_001
+    broken_calls = [c for c in result.tool_calls if c.name == "broken_tool"]
+    assert len(broken_calls) == 1
+    assert broken_calls[0].allowed is True  # registered, not blocked
+    assert "error" in broken_calls[0].result
+    assert "boom at x=1" in str(broken_calls[0].result["error"])
