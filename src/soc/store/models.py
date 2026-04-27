@@ -138,3 +138,13 @@ class ReviewDecision(Base):
     actor_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     actor_role: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class IdentityEvent(Base):
+    __tablename__ = "identity_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_new_id)
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
+    from_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    to_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
