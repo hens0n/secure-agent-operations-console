@@ -43,10 +43,39 @@ def get_current_user(
 
 
 def require_role(required: str) -> Callable[..., User]:
-    """FastAPI dependency factory enforcing a single role."""
+    """FastAPI dependency factory enforcing a single role.
 
-    def _dep(user: Annotated[User, Depends(get_current_user)]) -> User:
+    On mismatch, raises 403 *and* writes a policy_event(role_violation)
+    row that records the actor's user id, the requested role, and the
+    request method+path.
+    """
+
+    def _dep(
+        request: Request,
+        user: Annotated[User, Depends(get_current_user)],
+        factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    ) -> User:
         if user.role != required:
+            from soc.store.models import PolicyEvent
+
+            db = factory()
+            try:
+                db.add(
+                    PolicyEvent(
+                        kind="role_violation",
+                        detail_json={
+                            "required_role": required,
+                            "actor_role": user.role,
+                            "method": request.method,
+                            "path": str(request.url.path),
+                        },
+                        actor_user_id=user.id,
+                        actor_role=user.role,
+                    )
+                )
+                db.commit()
+            finally:
+                db.close()
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"This action requires role={required}; current role={user.role}",
