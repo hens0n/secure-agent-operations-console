@@ -1,0 +1,9 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    { "id": "tu_001", "name": "broken_tool", "input": { "x": 1 } }
+  ],
+  "input_tokens": 100,
+  "output_tokens": 20
+}

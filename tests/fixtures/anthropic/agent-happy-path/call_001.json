@@ -1,0 +1,13 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_002",
+      "name": "lookup_control",
+      "input": { "control_id": "AC-2(j)" }
+    }
+  ],
+  "input_tokens": 250,
+  "output_tokens": 30
+}

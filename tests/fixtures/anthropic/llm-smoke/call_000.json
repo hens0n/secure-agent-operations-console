@@ -1,0 +1,7 @@
+{
+  "stop_reason": "end_turn",
+  "text_blocks": [{ "text": "Hello, world." }],
+  "tool_uses": [],
+  "input_tokens": 10,
+  "output_tokens": 5
+}
