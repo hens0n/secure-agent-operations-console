@@ -62,4 +62,11 @@ export const api = {
 
   approveDraft: (id: string) =>
     request(`/api/reviews/${id}/approve`, { method: "POST" }, ApproveOutSchema),
+
+  approveDraftWithEdits: (id: string, edited_markdown: string) =>
+    request(
+      `/api/reviews/${id}/approve_with_edits`,
+      { method: "POST", body: JSON.stringify({ edited_markdown }) },
+      ApproveOutSchema,
+    ),
 };

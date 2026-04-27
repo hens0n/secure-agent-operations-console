@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
 from soc.identity.session import get_current_user, get_session_factory, require_role
@@ -202,5 +202,52 @@ def approve_draft(
                 task.status = "finalized"
         db.commit()
         return ApproveOut(draft_id=draft.id, decision="approve", decided_by=user.username)
+    finally:
+        db.close()
+
+
+class ApproveWithEditsRequest(BaseModel):
+    edited_markdown: str = Field(min_length=1)
+
+
+@router.post(
+    "/{draft_id}/approve_with_edits", response_model=ApproveOut, status_code=status.HTTP_200_OK
+)
+def approve_with_edits(
+    draft_id: str,
+    payload: Annotated[ApproveWithEditsRequest, Body()],
+    user: Annotated[User, Depends(require_role("reviewer"))],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> ApproveOut:
+    db = factory()
+    try:
+        draft = db.get(Draft, draft_id)
+        if draft is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Unknown draft")
+        if draft.status != "awaiting_review":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=f"Draft is not awaiting review (status={draft.status})",
+            )
+        draft.status = "approved"
+        db.add(
+            ReviewDecision(
+                draft_id=draft.id,
+                decision="approve_with_edits",
+                comment=None,
+                edited_markdown=payload.edited_markdown,
+                actor_user_id=user.id,
+                actor_role=user.role,
+            )
+        )
+        run = db.get(Run, draft.run_id)
+        if run is not None:
+            task = db.get(Task, run.task_id)
+            if task is not None:
+                task.status = "finalized"
+        db.commit()
+        return ApproveOut(
+            draft_id=draft.id, decision="approve_with_edits", decided_by=user.username
+        )
     finally:
         db.close()
