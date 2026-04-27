@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     # Agent
     max_iterations_per_control: int = Field(default=4)
+    max_tokens_per_control: int = Field(default=20_000)
+    max_wall_clock_seconds_per_control: float = Field(default=120.0)
 
     # Logging
     log_level: str = Field(default="INFO")

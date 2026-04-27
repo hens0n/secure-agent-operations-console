@@ -74,6 +74,7 @@ class AgentRunResult:
     output_tokens: int
     error: str | None
     blocked_tool_attempts: list[str] = field(default_factory=list)
+    quota_exceeded: str | None = None  # "iterations" | "tokens" | "wall_clock" | None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,8 @@ class AgentRunRequest:
     system_prompt: str
     user_prompt: str
     max_iterations: int
+    max_tokens: int
+    max_wall_clock_seconds: float
 
 
 def run_agent(
@@ -92,11 +95,14 @@ def run_agent(
 ) -> AgentRunResult:
     """Execute the inner bounded agent loop for one control.
 
-    The loop terminates when the model calls `submit_review_note` with a payload
-    that validates against `DraftReviewNote`, or when `max_iterations` is reached.
-    Tool calls outside the allowlist are rejected via tool_result(is_error=True);
-    they consume an iteration but do not abort the run.
+    The loop terminates when the model calls `submit_review_note` with
+    a payload that validates against `DraftReviewNote`, or when any
+    quota dimension (iterations / tokens / wall-clock) is exceeded.
+    Tool calls outside the allowlist are rejected via tool_result with
+    is_error=True; they consume an iteration but do not abort the run.
     """
+    from soc.policy.quotas import Budget
+
     tools: list[ToolDefinition] = [*registry.definitions(), TERMINATOR_DEFINITION]
     transcript: list[Message] = [UserMessage(content=request.user_prompt)]
     tool_calls: list[ToolCallRecord] = []
@@ -104,13 +110,34 @@ def run_agent(
     input_tokens = 0
     output_tokens = 0
 
-    for iteration in range(request.max_iterations):
+    budget = Budget(
+        max_iterations=request.max_iterations,
+        max_tokens=request.max_tokens,
+        max_wall_clock_seconds=request.max_wall_clock_seconds,
+    )
+
+    while True:
+        kind = budget.exceeded()
+        if kind is not None:
+            return AgentRunResult(
+                note=None,
+                transcript=transcript,
+                tool_calls=tool_calls,
+                iterations_used=budget.iterations_used,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                error=f"quota_exceeded:{kind}",
+                blocked_tool_attempts=blocked_tool_attempts,
+                quota_exceeded=kind,
+            )
+
         response = llm.complete(
             system=request.system_prompt,
             messages=transcript,
             tools=tools,
             max_tokens=2048,
         )
+        budget.record(iterations=1, tokens=response.input_tokens + response.output_tokens)
         input_tokens += response.input_tokens
         output_tokens += response.output_tokens
 
@@ -154,7 +181,7 @@ def run_agent(
                     note=note,
                     transcript=transcript,
                     tool_calls=tool_calls,
-                    iterations_used=iteration + 1,
+                    iterations_used=budget.iterations_used,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
                     error=None,
@@ -196,15 +223,3 @@ def run_agent(
             transcript.append(
                 ToolResultMessage(tool_use_id=tu.id, content=str(result), is_error=False)
             )
-
-    # Budget exhausted without a valid terminator
-    return AgentRunResult(
-        note=None,
-        transcript=transcript,
-        tool_calls=tool_calls,
-        iterations_used=request.max_iterations,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        error="iteration_budget_exhausted",
-        blocked_tool_attempts=blocked_tool_attempts,
-    )

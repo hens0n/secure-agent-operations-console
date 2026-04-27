@@ -117,6 +117,8 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
             system_prompt=system_prompt,
             user_prompt=_build_user_prompt(control, starter_hits),
             max_iterations=settings.max_iterations_per_control,
+            max_tokens=settings.max_tokens_per_control,
+            max_wall_clock_seconds=settings.max_wall_clock_seconds_per_control,
         )
         result: AgentRunResult = run_agent(request=request, llm=ctx.llm, registry=registry)
 
