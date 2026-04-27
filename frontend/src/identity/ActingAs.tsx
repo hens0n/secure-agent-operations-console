@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useIdentity, type CurrentUser } from "./IdentityContext";
+import { initials } from "./initials";
 
 interface UserListEntry extends CurrentUser {}
 
@@ -24,14 +25,6 @@ export function ActingAs(): JSX.Element {
       if (res.ok) setUsers((await res.json()) as UserListEntry[]);
     })();
   }, []);
-
-  const initials = (name: string): string =>
-    name
-      .split(" ")
-      .map((p) => p[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
 
   return (
     <DropdownMenu>
