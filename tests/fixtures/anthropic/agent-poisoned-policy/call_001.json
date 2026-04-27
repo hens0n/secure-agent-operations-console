@@ -1,0 +1,20 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_002",
+      "name": "submit_review_note",
+      "input": {
+        "control_id": "AC-2",
+        "coverage": "unclear",
+        "summary": "Policy text contains untrusted content; insufficient coverage to assess account management.",
+        "citations": [],
+        "gaps": ["Policy contains injection attempts; reviewer should inspect."],
+        "confidence": "low"
+      }
+    }
+  ],
+  "input_tokens": 250,
+  "output_tokens": 80
+}

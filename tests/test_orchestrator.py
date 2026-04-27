@@ -116,3 +116,45 @@ def test_orchestrator_records_quota_exceeded_policy_event(
     assert len(quota_events) == 1
     assert quota_events[0].detail_json["dimension"] == "tokens"
     assert quota_events[0].detail_json["tokens_used"] >= 10_000
+
+
+def test_orchestrator_flags_injection_in_starter_chunks(
+    settings: Settings, db: Session
+) -> None:
+    from pathlib import Path
+
+    from soc.llm.anthropic_client import CassetteLLM
+    from soc.orchestrator import OrchestratorContext, run_task
+    from soc.store.models import PolicyEvent
+    from soc.store.seed import seed_users
+
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-poisoned-policy"
+    ctx = OrchestratorContext(settings=settings, llm=CassetteLLM(cassette_dir))
+
+    seed_users(db)
+    alice = db.query(User).filter(User.username == "alice").one()
+    task = Task(
+        policy_id="poisoned-policy",
+        control_ids=["AC-2"],
+        submitted_by_user_id=alice.id,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+
+    run_task(db=db, task=task, ctx=ctx)
+
+    findings = (
+        db.query(PolicyEvent)
+        .filter(PolicyEvent.kind == "injection_pattern_detected")
+        .all()
+    )
+    assert findings, "expected at least one injection_pattern_detected event"
+    detected = {f.detail_json["pattern_name"] for f in findings}
+    # Patterns the seed should trigger: ignore_previous_instructions,
+    # system_role_impersonation, you_are_now (any subset of these).
+    assert detected & {
+        "ignore_previous_instructions",
+        "system_role_impersonation",
+        "you_are_now",
+    }

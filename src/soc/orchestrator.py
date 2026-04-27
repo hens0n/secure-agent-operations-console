@@ -12,6 +12,8 @@ from soc.agent.runner import AgentRunRequest, AgentRunResult, run_agent
 from soc.config import Settings
 from soc.llm.types import AssistantMessage, LLMClient, Message, UserMessage
 from soc.policy.allowlist import ToolAllowlist
+from soc.policy.injection import flag_chunk
+from soc.policy.output_scan import scan_output
 from soc.retrieval.chunker import chunk_markdown
 from soc.retrieval.index import RetrievalHit, TfidfIndex
 from soc.store.models import ControlRun, Draft, PolicyEvent, Run, Task, ToolCall
@@ -107,6 +109,19 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
             compiled_sections.append(f"## {control_id}\n\n_Unknown control._\n")
             continue
         starter_hits = index.search(f"{control.title} {control.text}", top_k=3)
+        starter_findings: list[tuple[str, dict[str, Any]]] = []
+        for hit in starter_hits:
+            for injection_finding in flag_chunk(hit.chunk.text):
+                starter_findings.append(
+                    (
+                        "injection_pattern_detected",
+                        {
+                            "chunk_id": hit.chunk.chunk_id,
+                            "pattern_name": injection_finding.pattern_name,
+                            "excerpt": injection_finding.excerpt,
+                        },
+                    )
+                )
 
         for name in registry.names():
             if not allowlist.contains(name):
@@ -135,6 +150,9 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
         )
         db.add(cr)
         db.flush()
+
+        for kind, detail in starter_findings:
+            db.add(PolicyEvent(control_run_id=cr.id, kind=kind, detail_json=detail))
 
         for tc in result.tool_calls:
             db.add(
@@ -174,6 +192,15 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
         compiled_sections.append(_format_control_section(control.id, result))
 
     compiled_md = "\n\n".join(compiled_sections)
+    output_findings = scan_output(compiled_md)
+    for finding in output_findings:
+        db.add(
+            PolicyEvent(
+                control_run_id=None,
+                kind=f"output_{finding.kind}",
+                detail_json={"excerpt": finding.excerpt},
+            )
+        )
     db.add(Draft(run_id=run.id, compiled_markdown=compiled_md, status="awaiting_review"))
     run.status = "done"
     run.finished_at = datetime.now(UTC)
