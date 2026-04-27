@@ -1,0 +1,20 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_002",
+      "name": "submit_review_note",
+      "input": {
+        "control_id": "AC-2",
+        "coverage": "unclear",
+        "summary": "Should not be reached.",
+        "citations": [],
+        "gaps": [],
+        "confidence": "low"
+      }
+    }
+  ],
+  "input_tokens": 50,
+  "output_tokens": 50
+}

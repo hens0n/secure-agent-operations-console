@@ -159,6 +159,18 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
                         },
                     )
                 )
+        if result.quota_exceeded is not None:
+            db.add(
+                PolicyEvent(
+                    control_run_id=cr.id,
+                    kind="quota_exceeded",
+                    detail_json={
+                        "dimension": result.quota_exceeded,
+                        "iterations_used": result.iterations_used,
+                        "tokens_used": result.input_tokens + result.output_tokens,
+                    },
+                )
+            )
         compiled_sections.append(_format_control_section(control.id, result))
 
     compiled_md = "\n\n".join(compiled_sections)

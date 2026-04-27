@@ -91,3 +91,28 @@ def test_orchestrator_populates_run_timestamps(
         else run.finished_at.replace(tzinfo=UTC)
     )
     assert before <= started <= finished <= after
+
+
+def test_orchestrator_records_quota_exceeded_policy_event(
+    settings: Settings, db: Session
+) -> None:
+    from pathlib import Path
+
+    from soc.llm.anthropic_client import CassetteLLM
+    from soc.orchestrator import OrchestratorContext, run_task
+    from soc.store.models import PolicyEvent
+
+    # Tighten the per-control token budget so call_000's 40k blows it.
+    tight_settings = settings.model_copy(update={"max_tokens_per_control": 10_000})
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-quota-tokens"
+    ctx = OrchestratorContext(settings=tight_settings, llm=CassetteLLM(cassette_dir))
+
+    task = _make_task(db, ["AC-2"])
+    run_task(db=db, task=task, ctx=ctx)
+
+    quota_events = (
+        db.query(PolicyEvent).filter(PolicyEvent.kind == "quota_exceeded").all()
+    )
+    assert len(quota_events) == 1
+    assert quota_events[0].detail_json["dimension"] == "tokens"
+    assert quota_events[0].detail_json["tokens_used"] >= 10_000
