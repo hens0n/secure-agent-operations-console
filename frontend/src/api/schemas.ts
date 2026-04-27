@@ -88,3 +88,9 @@ export const ApproveOutSchema = z.object({
   decision: z.string(),
   decided_by: z.string(),
 });
+
+export const SubmitTaskFormSchema = z.object({
+  policy_id: z.string().min(1, "Pick a policy"),
+  control_ids: z.array(z.string()).min(1, "Select at least one control"),
+});
+export type SubmitTaskForm = z.infer<typeof SubmitTaskFormSchema>;
