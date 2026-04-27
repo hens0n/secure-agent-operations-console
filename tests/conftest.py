@@ -4,12 +4,14 @@ import os
 import tempfile
 from pathlib import Path
 
+# DATABASE_URL must be set before any soc.* import, because Settings()
+# reads env at instantiation time and get_settings() caches the result
+# via lru_cache on first call from the FastAPI lifespan. Tests that
+# need a fresh Settings instance can call reset_settings_cache() from
+# soc.config (or monkeypatch DATABASE_URL and reset).
 _TEST_DB_DIR = Path(tempfile.mkdtemp(prefix="soc-test-"))
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{_TEST_DB_DIR / 'soc.db'}")
 
-# The env override above must run before any `soc` imports so that
-# `get_settings()` (which reads env via pydantic-settings, cached with lru_cache)
-# observes the test database URL when `create_app()` is invoked from tests.
 from collections.abc import Iterator  # noqa: E402
 
 import pytest  # noqa: E402
