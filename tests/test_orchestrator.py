@@ -56,3 +56,35 @@ def test_orchestrator_records_blocked_tool_as_policy_event(
     assert blocked[0].detail_json["tool_name"] == "shell_exec"
     bad_calls = db.query(ToolCall).filter(ToolCall.allowed.is_(False)).all()
     assert len(bad_calls) == 1
+
+
+def test_orchestrator_populates_run_timestamps(
+    settings: Settings, db: Session
+) -> None:
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from soc.llm.anthropic_client import CassetteLLM
+    from soc.orchestrator import OrchestratorContext, run_task
+    from soc.store.models import Run
+
+    cassette_dir = Path(__file__).parent / "fixtures" / "anthropic" / "agent-happy-path"
+    ctx = OrchestratorContext(settings=settings, llm=CassetteLLM(cassette_dir))
+    task = _make_task(db, ["AC-2"])
+
+    before = datetime.now(UTC)
+    run_task(db=db, task=task, ctx=ctx)
+    after = datetime.now(UTC)
+
+    run = db.query(Run).filter(Run.task_id == task.id).one()
+    assert run.started_at is not None
+    assert run.finished_at is not None
+    started = (
+        run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=UTC)
+    )
+    finished = (
+        run.finished_at
+        if run.finished_at.tzinfo
+        else run.finished_at.replace(tzinfo=UTC)
+    )
+    assert before <= started <= finished <= after

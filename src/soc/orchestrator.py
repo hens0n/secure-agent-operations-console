@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -87,7 +88,8 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
 
     system_prompt = load_prompt("control_review")
 
-    run = Run(task_id=task.id, status="running")
+    now = datetime.now(UTC)
+    run = Run(task_id=task.id, status="running", started_at=now)
     db.add(run)
     db.flush()
 
@@ -155,6 +157,7 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
     compiled_md = "\n\n".join(compiled_sections)
     db.add(Draft(run_id=run.id, compiled_markdown=compiled_md, status="awaiting_review"))
     run.status = "done"
+    run.finished_at = datetime.now(UTC)
     task.status = "awaiting_review"
     db.commit()
     log.info("orchestrator.task.done", task_id=task.id)
