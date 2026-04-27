@@ -98,6 +98,7 @@ class ToolCall(Base):
     args_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     result_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    block_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     control_run: Mapped[ControlRun] = relationship(back_populates="tool_calls")

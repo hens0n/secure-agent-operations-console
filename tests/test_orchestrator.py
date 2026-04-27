@@ -56,6 +56,9 @@ def test_orchestrator_records_blocked_tool_as_policy_event(
     assert blocked[0].detail_json["tool_name"] == "shell_exec"
     bad_calls = db.query(ToolCall).filter(ToolCall.allowed.is_(False)).all()
     assert len(bad_calls) == 1
+    assert blocked[0].detail_json["block_reason"] == "not_in_allowlist"
+    bad_calls = db.query(ToolCall).filter(ToolCall.allowed.is_(False)).all()
+    assert bad_calls[0].block_reason == "not_in_allowlist"
 
 
 def test_orchestrator_populates_run_timestamps(

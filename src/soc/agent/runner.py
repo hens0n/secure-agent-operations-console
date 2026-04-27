@@ -61,6 +61,7 @@ class ToolCallRecord:
     args: dict[str, Any]
     result: dict[str, Any]
     allowed: bool
+    block_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,7 @@ def run_agent(
                         args=dict(tu.input),
                         result={"error": "tool not allowed"},
                         allowed=False,
+                        block_reason="not_in_allowlist",
                     )
                 )
                 transcript.append(

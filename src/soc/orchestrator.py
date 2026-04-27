@@ -142,6 +142,7 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
                     args_json=tc.args,
                     result_json=tc.result,
                     allowed=tc.allowed,
+                    block_reason=tc.block_reason,
                 )
             )
             if not tc.allowed:
@@ -149,7 +150,11 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
                     PolicyEvent(
                         control_run_id=cr.id,
                         kind="tool_blocked",
-                        detail_json={"tool_name": tc.name, "args": tc.args},
+                        detail_json={
+                            "tool_name": tc.name,
+                            "args": tc.args,
+                            "block_reason": tc.block_reason,
+                        },
                     )
                 )
         compiled_sections.append(_format_control_section(control.id, result))
