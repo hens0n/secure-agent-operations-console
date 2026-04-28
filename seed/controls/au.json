@@ -1,0 +1,24 @@
+{
+  "family": "AU",
+  "family_title": "Audit and Accountability",
+  "controls": [
+    {
+      "id": "AU-2",
+      "title": "Audit Events",
+      "text": "The organization determines that the system is capable of auditing the events specified by the organization, coordinates security audit functions with other organizational entities requiring audit-related information, and provides a rationale for why the auditable events are deemed adequate.",
+      "assessment_objectives": [
+        "AU-2(a): organization-defined auditable events are determined",
+        "AU-2(b): the system is configured to audit those events",
+        "AU-2(c): rationale for the auditable events is documented"
+      ]
+    },
+    {
+      "id": "AU-3",
+      "title": "Content of Audit Records",
+      "text": "The system generates audit records containing information that establishes what type of event occurred, when the event occurred, where the event occurred, the source of the event, the outcome of the event, and the identity of any individuals or subjects associated with the event.",
+      "assessment_objectives": [
+        "AU-3(a): audit records establish event type, time, location, source, outcome, and identity"
+      ]
+    }
+  ]
+}
