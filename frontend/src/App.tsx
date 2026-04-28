@@ -4,6 +4,8 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { ActingAs } from "@/identity/ActingAs";
 import { IdentityProvider, useIdentity } from "@/identity/IdentityContext";
 import { makeQueryClient } from "@/lib/queryClient";
+import { AuditDetail } from "@/routes/audit/AuditDetail";
+import { AuditList } from "@/routes/audit/AuditList";
 import { Home } from "@/routes/Home";
 import { SubmitTask } from "@/routes/operator/SubmitTask";
 import { TaskStatus } from "@/routes/operator/TaskStatus";
@@ -27,6 +29,9 @@ function Header(): JSX.Element {
             </Link>
             <Link to="/reviewer" className="hover:underline">
               Reviewer
+            </Link>
+            <Link to="/audit" className="hover:underline">
+              Audit
             </Link>
           </nav>
         </div>
@@ -63,6 +68,8 @@ function ProtectedShell(): JSX.Element {
         <Route path="/operator/tasks/:taskId" element={<TaskStatus />} />
         <Route path="/reviewer" element={<Queue />} />
         <Route path="/reviewer/:draftId" element={<DraftDetail />} />
+        <Route path="/audit" element={<AuditList />} />
+        <Route path="/audit/:taskId" element={<AuditDetail />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

@@ -24,9 +24,10 @@ describe("App shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders Operator and Reviewer nav links", async () => {
+  it("renders Operator, Reviewer, and Audit nav links", async () => {
     render(<App />);
     expect(await screen.findByRole("link", { name: "Operator" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reviewer" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Audit" })).toBeInTheDocument();
   });
 });
