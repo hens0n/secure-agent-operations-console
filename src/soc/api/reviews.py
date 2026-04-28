@@ -251,3 +251,46 @@ def approve_with_edits(
         )
     finally:
         db.close()
+
+
+class RejectRequest(BaseModel):
+    comment: str = Field(min_length=1)
+
+
+@router.post("/{draft_id}/reject", response_model=ApproveOut, status_code=status.HTTP_200_OK)
+def reject_draft(
+    draft_id: str,
+    payload: Annotated[RejectRequest, Body()],
+    user: Annotated[User, Depends(require_role("reviewer"))],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> ApproveOut:
+    db = factory()
+    try:
+        draft = db.get(Draft, draft_id)
+        if draft is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Unknown draft")
+        if draft.status != "awaiting_review":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=f"Draft is not awaiting review (status={draft.status})",
+            )
+        draft.status = "rejected"
+        db.add(
+            ReviewDecision(
+                draft_id=draft.id,
+                decision="reject",
+                comment=payload.comment,
+                edited_markdown=None,
+                actor_user_id=user.id,
+                actor_role=user.role,
+            )
+        )
+        run = db.get(Run, draft.run_id)
+        if run is not None:
+            task = db.get(Task, run.task_id)
+            if task is not None:
+                task.status = "rejected"
+        db.commit()
+        return ApproveOut(draft_id=draft.id, decision="reject", decided_by=user.username)
+    finally:
+        db.close()
