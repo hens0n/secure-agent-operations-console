@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import {
   ApproveOutSchema,
+  AuditDetailSchema,
+  AuditListItemSchema,
   CatalogSchema,
   DraftDetailSchema,
   QueueItemSchema,
@@ -76,4 +78,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ comment }) },
       ApproveOutSchema,
     ),
+
+  listAudit: () => request("/api/audit", undefined, z.array(AuditListItemSchema)),
+  getAudit: (id: string) => request(`/api/audit/${id}`, undefined, AuditDetailSchema),
 };
