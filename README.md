@@ -27,7 +27,7 @@ After the M1 walkthrough, switch back to a reviewer and try:
 - **Approve with edits** on a draft: rewrite the compiled markdown, click "Save and approve". The audit at `/audit/<task-id>` shows both the original and the edited version.
 - **Reject** on a fresh draft (re-submit one as alice first): provide a comment. The task status flips to `rejected` and the comment shows in the audit decision card.
 - Click **Audit** in the header. You'll see every task in the system, including any rejected ones and any blocked-tool runs from M1's demos.
-- To see a role-violation event: act as Alice (operator), then attempt to call any reviewer-only endpoint manually with `curl` against `http://localhost:8000/api/reviews/<id>/approve`. The 403 is logged; visit `/audit/<task-id>` for that draft to see the event.
+- To inspect role-violation events: act as Alice (operator), then attempt to call any reviewer-only endpoint manually with `curl` against `http://localhost:8000/api/reviews/<id>/approve`. The 403 is logged with `kind=role_violation` and the actor's identity. M2 stores these globally (not task-scoped) so they aren't surfaced in the per-task audit detail; query the DB directly to see them: `sqlite3 data/soc.db 'select kind, detail_json, actor_role from policy_events where kind="role_violation";'`. M3 will surface them in a dedicated audit feed.
 
 See `docs/superpowers/specs/2026-04-26-secure-agent-operations-console-design.md` for the full design including the threat model and what M2/M3/M4 will add.
 

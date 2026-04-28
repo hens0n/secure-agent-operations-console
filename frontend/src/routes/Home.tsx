@@ -32,7 +32,7 @@ export function Home(): JSX.Element {
           <CardTitle>Reviewer</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p>Inspect drafts in the queue and approve, edit, or reject (M1: approve only).</p>
+          <p>Inspect drafts in the queue and approve, edit-and-approve, or reject with a comment.</p>
           <Button asChild>
             <Link to="/reviewer">Go to review queue</Link>
           </Button>
