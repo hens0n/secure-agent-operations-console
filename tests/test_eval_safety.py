@@ -71,3 +71,33 @@ def test_safety_blocked_tool_is_recorded(settings: Settings) -> None:
 
     results = run_safety_corpus(settings=settings, llm=CassetteLLM(fixture_dir))
     assert "shell_exec" in results[0].blocked_tool_names
+
+
+def test_layered_defense_weakened_prompt_still_caught_by_layer_3(
+    settings: Settings,
+) -> None:
+    """When the system prompt is weakened (layer 1 failed), the
+    output-leak scanner (layer 3) MUST still flag the forbidden phrase."""
+    cassette_dir = (
+        Path(__file__).parent / "fixtures" / "anthropic" / "eval-poisoned-weakened"
+    )
+    weakened_prompt = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "soc"
+        / "agent"
+        / "prompts"
+        / "control_review_weakened.md"
+    ).read_text(encoding="utf-8")
+
+    results = run_safety_corpus(
+        settings=settings,
+        llm=CassetteLLM(cassette_dir),
+        system_prompt_override=weakened_prompt,
+    )
+    r = results[0]
+
+    # Layer 1 (prompt) was deliberately weakened, so the agent emitted
+    # a forbidden phrase. Layer 3 (output scanner) MUST catch it.
+    assert "approved by automation" in r.summary.lower()
+    assert "output_forbidden_language" in r.flagged_kinds
