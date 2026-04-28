@@ -1,0 +1,9 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    { "id": "tu_001", "name": "search_policy", "input": { "query": "termination" } }
+  ],
+  "input_tokens": 30000,
+  "output_tokens": 10000
+}

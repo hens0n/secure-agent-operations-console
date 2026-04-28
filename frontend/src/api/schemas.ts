@@ -88,3 +88,62 @@ export const ApproveOutSchema = z.object({
   decision: z.string(),
   decided_by: z.string(),
 });
+
+export const ApproveWithEditsRequestSchema = z.object({
+  edited_markdown: z.string().min(1),
+});
+export type ApproveWithEditsRequest = z.infer<typeof ApproveWithEditsRequestSchema>;
+
+export const RejectRequestSchema = z.object({
+  comment: z.string().min(1),
+});
+export type RejectRequestPayload = z.infer<typeof RejectRequestSchema>;
+
+export const SubmitTaskFormSchema = z.object({
+  policy_id: z.string().min(1, "Pick a policy"),
+  control_ids: z.array(z.string()).min(1, "Select at least one control"),
+});
+export type SubmitTaskForm = z.infer<typeof SubmitTaskFormSchema>;
+
+export const AuditListItemSchema = z.object({
+  task_id: z.string(),
+  policy_id: z.string(),
+  control_ids: z.array(z.string()),
+  status: z.string(),
+  submitted_by: z.string(),
+  created_at: z.string(),
+  decided_at: z.string().nullable(),
+  decided_by: z.string().nullable(),
+  decision: z.string().nullable(),
+});
+export type AuditListItem = z.infer<typeof AuditListItemSchema>;
+
+export const AuditDecisionSchema = z.object({
+  decision: z.string(),
+  comment: z.string().nullable(),
+  edited_markdown: z.string().nullable(),
+  decided_by: z.string(),
+  decided_at: z.string(),
+});
+
+export const AuditDetailSchema = z.object({
+  task_id: z.string(),
+  policy_id: z.string(),
+  control_ids: z.array(z.string()),
+  status: z.string(),
+  submitted_by: z.string(),
+  created_at: z.string(),
+  run: z.record(z.string(), z.unknown()).nullable(),
+  control_runs: z.array(z.record(z.string(), z.unknown())),
+  draft_markdown: z.string().nullable(),
+  decision: AuditDecisionSchema.nullable(),
+  policy_events: z.array(
+    z.object({
+      kind: z.string(),
+      detail: z.record(z.string(), z.unknown()),
+      actor_role: z.string().nullable(),
+      created_at: z.string(),
+    }),
+  ),
+});
+export type AuditDetail = z.infer<typeof AuditDetailSchema>;

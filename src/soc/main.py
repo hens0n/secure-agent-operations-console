@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from soc.api.audit import router as audit_router
 from soc.api.reviews import router as reviews_router
 from soc.api.tasks import router as tasks_router
 from soc.config import get_settings
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(identity_router)
     app.include_router(tasks_router)
     app.include_router(reviews_router)
+    app.include_router(audit_router)
 
     @app.get("/api/health")
     async def health() -> JSONResponse:

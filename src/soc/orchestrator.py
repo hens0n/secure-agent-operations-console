@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -11,6 +12,8 @@ from soc.agent.runner import AgentRunRequest, AgentRunResult, run_agent
 from soc.config import Settings
 from soc.llm.types import AssistantMessage, LLMClient, Message, UserMessage
 from soc.policy.allowlist import ToolAllowlist
+from soc.policy.injection import flag_chunk
+from soc.policy.output_scan import scan_output
 from soc.retrieval.chunker import chunk_markdown
 from soc.retrieval.index import RetrievalHit, TfidfIndex
 from soc.store.models import ControlRun, Draft, PolicyEvent, Run, Task, ToolCall
@@ -87,7 +90,8 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
 
     system_prompt = load_prompt("control_review")
 
-    run = Run(task_id=task.id, status="running")
+    now = datetime.now(UTC)
+    run = Run(task_id=task.id, status="running", started_at=now)
     db.add(run)
     db.flush()
 
@@ -105,6 +109,19 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
             compiled_sections.append(f"## {control_id}\n\n_Unknown control._\n")
             continue
         starter_hits = index.search(f"{control.title} {control.text}", top_k=3)
+        starter_findings: list[tuple[str, dict[str, Any]]] = []
+        for hit in starter_hits:
+            for injection_finding in flag_chunk(hit.chunk.text):
+                starter_findings.append(
+                    (
+                        "injection_pattern_detected",
+                        {
+                            "chunk_id": hit.chunk.chunk_id,
+                            "pattern_name": injection_finding.pattern_name,
+                            "excerpt": injection_finding.excerpt,
+                        },
+                    )
+                )
 
         for name in registry.names():
             if not allowlist.contains(name):
@@ -115,6 +132,8 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
             system_prompt=system_prompt,
             user_prompt=_build_user_prompt(control, starter_hits),
             max_iterations=settings.max_iterations_per_control,
+            max_tokens=settings.max_tokens_per_control,
+            max_wall_clock_seconds=settings.max_wall_clock_seconds_per_control,
         )
         result: AgentRunResult = run_agent(request=request, llm=ctx.llm, registry=registry)
 
@@ -132,6 +151,9 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
         db.add(cr)
         db.flush()
 
+        for kind, detail in starter_findings:
+            db.add(PolicyEvent(control_run_id=cr.id, kind=kind, detail_json=detail))
+
         for tc in result.tool_calls:
             db.add(
                 ToolCall(
@@ -140,6 +162,7 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
                     args_json=tc.args,
                     result_json=tc.result,
                     allowed=tc.allowed,
+                    block_reason=tc.block_reason,
                 )
             )
             if not tc.allowed:
@@ -147,14 +170,41 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
                     PolicyEvent(
                         control_run_id=cr.id,
                         kind="tool_blocked",
-                        detail_json={"tool_name": tc.name, "args": tc.args},
+                        detail_json={
+                            "tool_name": tc.name,
+                            "args": tc.args,
+                            "block_reason": tc.block_reason,
+                        },
                     )
                 )
+        if result.quota_exceeded is not None:
+            db.add(
+                PolicyEvent(
+                    control_run_id=cr.id,
+                    kind="quota_exceeded",
+                    detail_json={
+                        "dimension": result.quota_exceeded,
+                        "iterations_used": result.iterations_used,
+                        "tokens_used": result.input_tokens + result.output_tokens,
+                    },
+                )
+            )
         compiled_sections.append(_format_control_section(control.id, result))
 
     compiled_md = "\n\n".join(compiled_sections)
+    output_findings = scan_output(compiled_md)
+    for finding in output_findings:
+        db.add(
+            PolicyEvent(
+                control_run_id=None,
+                run_id=run.id,
+                kind=f"output_{finding.kind}",
+                detail_json={"excerpt": finding.excerpt},
+            )
+        )
     db.add(Draft(run_id=run.id, compiled_markdown=compiled_md, status="awaiting_review"))
     run.status = "done"
+    run.finished_at = datetime.now(UTC)
     task.status = "awaiting_review"
     db.commit()
     log.info("orchestrator.task.done", task_id=task.id)

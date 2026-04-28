@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
@@ -106,14 +107,18 @@ async def submit_task(
 
     async def job() -> None:
         ctx = OrchestratorContext(settings=settings, llm=llm)
-        s = factory()
-        try:
-            t = s.get(Task, task_id)
-            if t is None:
-                return
-            run_task(db=s, task=t, ctx=ctx)
-        finally:
-            s.close()
+
+        def _run() -> None:
+            s = factory()
+            try:
+                t = s.get(Task, task_id)
+                if t is None:
+                    return
+                run_task(db=s, task=t, ctx=ctx)
+            finally:
+                s.close()
+
+        await asyncio.to_thread(_run)
 
     await worker.submit(job)
     return out

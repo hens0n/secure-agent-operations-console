@@ -98,6 +98,7 @@ class ToolCall(Base):
     args_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     result_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    block_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     control_run: Mapped[ControlRun] = relationship(back_populates="tool_calls")
@@ -108,6 +109,7 @@ class PolicyEvent(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_new_id)
     control_run_id: Mapped[str | None] = mapped_column(ForeignKey("control_runs.id"), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), nullable=True)
     kind: Mapped[str] = mapped_column(String, nullable=False)
     # M1: tool_blocked | role_violation. M2 adds the rest.
     detail_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
@@ -137,4 +139,14 @@ class ReviewDecision(Base):
     edited_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
     actor_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     actor_role: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class IdentityEvent(Base):
+    __tablename__ = "identity_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_new_id)
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
+    from_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    to_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -10,7 +10,7 @@ export function Home(): JSX.Element {
     return <p>Choose a user from the menu in the upper right to begin.</p>;
   }
   return (
-    <div className="grid md:grid-cols-2 gap-4">
+    <div className="grid md:grid-cols-3 gap-4">
       <Card>
         <CardHeader>
           <CardTitle>Operator</CardTitle>
@@ -32,7 +32,7 @@ export function Home(): JSX.Element {
           <CardTitle>Reviewer</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p>Inspect drafts in the queue and approve, edit, or reject (M1: approve only).</p>
+          <p>Inspect drafts in the queue and approve, edit-and-approve, or reject with a comment.</p>
           <Button asChild>
             <Link to="/reviewer">Go to review queue</Link>
           </Button>
@@ -42,6 +42,17 @@ export function Home(): JSX.Element {
               server.
             </p>
           )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Audit</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p>Inspect every task, decision, and policy event in the system.</p>
+          <Button asChild>
+            <Link to="/audit">Go to audit log</Link>
+          </Button>
         </CardContent>
       </Card>
     </div>

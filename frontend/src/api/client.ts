@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import {
   ApproveOutSchema,
+  AuditDetailSchema,
+  AuditListItemSchema,
   CatalogSchema,
   DraftDetailSchema,
   QueueItemSchema,
@@ -62,4 +64,21 @@ export const api = {
 
   approveDraft: (id: string) =>
     request(`/api/reviews/${id}/approve`, { method: "POST" }, ApproveOutSchema),
+
+  approveDraftWithEdits: (id: string, edited_markdown: string) =>
+    request(
+      `/api/reviews/${id}/approve_with_edits`,
+      { method: "POST", body: JSON.stringify({ edited_markdown }) },
+      ApproveOutSchema,
+    ),
+
+  rejectDraft: (id: string, comment: string) =>
+    request(
+      `/api/reviews/${id}/reject`,
+      { method: "POST", body: JSON.stringify({ comment }) },
+      ApproveOutSchema,
+    ),
+
+  listAudit: () => request("/api/audit", undefined, z.array(AuditListItemSchema)),
+  getAudit: (id: string) => request(`/api/audit/${id}`, undefined, AuditDetailSchema),
 };
