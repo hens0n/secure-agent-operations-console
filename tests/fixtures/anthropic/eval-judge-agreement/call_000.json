@@ -1,0 +1,17 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_001",
+      "name": "submit_judgment",
+      "input": {
+        "agreement": "agree",
+        "score": 5,
+        "reasoning": "Coverage label matches and the summary mentions the expected phrase."
+      }
+    }
+  ],
+  "input_tokens": 200,
+  "output_tokens": 40
+}
