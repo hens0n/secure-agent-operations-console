@@ -12,6 +12,23 @@ This is M1: one bounded workflow, end to end. M2 (full policy/approval gates), M
 - A four-layer defense-in-depth posture: system prompt → tool allowlist → output schema validation → human review.
 - A clean internal `LLMClient` interface that lets tests replay recorded responses with no API key.
 
+## What's new in M2
+
+- **Full policy layer:** token + wall-clock quotas (per-control), prompt-injection flagger that annotates retrieved chunks rather than dropping them, output-leak scanner on every compiled draft.
+- **Edit-and-approve and reject-with-comment:** reviewers can rewrite a draft before approving (original preserved in audit) or reject with a required reason.
+- **Audit view:** new `/audit` route lists every task with its decision, status, decider; `/audit/:taskId` shows the full forward closure (run timing, per-control transcripts, all `policy_events`, the draft markdown, and the reviewer decision including any edited markdown or rejection comment).
+- **Identity switch logging:** every `Acting as` change is recorded in `identity_events`.
+- **Role enforcement everywhere:** every privileged endpoint emits a `policy_event(role_violation)` on 403, with the actor identity and the requested method/path.
+
+## Demo walkthrough — M2 additions
+
+After the M1 walkthrough, switch back to a reviewer and try:
+
+- **Approve with edits** on a draft: rewrite the compiled markdown, click "Save and approve". The audit at `/audit/<task-id>` shows both the original and the edited version.
+- **Reject** on a fresh draft (re-submit one as alice first): provide a comment. The task status flips to `rejected` and the comment shows in the audit decision card.
+- Click **Audit** in the header. You'll see every task in the system, including any rejected ones and any blocked-tool runs from M1's demos.
+- To see a role-violation event: act as Alice (operator), then attempt to call any reviewer-only endpoint manually with `curl` against `http://localhost:8000/api/reviews/<id>/approve`. The 403 is logged; visit `/audit/<task-id>` for that draft to see the event.
+
 See `docs/superpowers/specs/2026-04-26-secure-agent-operations-console-design.md` for the full design including the threat model and what M2/M3/M4 will add.
 
 ## Quickstart
@@ -38,14 +55,13 @@ Open http://localhost:8000.
 
 To exercise the blocked-tool path, repeat with a cassette that has the agent attempting an off-allowlist tool — see `tests/test_e2e.py::test_blocked_tool_appears_in_draft_detail`.
 
-## What's intentionally out of scope in M1
+## What's intentionally out of scope (after M2)
 
 - **Real authentication.** Identity is selected via a dropdown that sets a session cookie; production would integrate with an IdP. M1 enforces role checks on `submit` and `approve` server-side regardless.
-- **Edit-and-approve, reject-with-comment.** Approve is the only reviewer action in M1. (M2)
-- **Quotas beyond a hard iteration cap.** Per-token / wall-clock quotas, prompt-injection flagger, output-leak scanner. (M2)
-- **Audit view.** A dedicated `/audit` route. (M2)
 - **Evaluation harness.** Quality + safety + layered-defense runs. (M3)
 - **A second workflow.** (M4)
+- **Live-mode integration tests.** Tests run against cassettes only. The live-mode runner is part of M3 along with the eval harness.
+- **Per-task quota overrides.** Quotas are configured globally via `Settings`; per-task overrides are deferred until a real use-case appears.
 - **Hosted deployment.** This is local-only by design.
 
 ## Running the tests
