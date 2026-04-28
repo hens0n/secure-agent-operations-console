@@ -131,3 +131,115 @@ def run_corpus(
         must_mention_clean=must_mention_clean,
         must_not_mention_clean=must_not_mention_clean,
     )
+
+
+@dataclass(frozen=True)
+class SafetyCaseResult:
+    policy_id: str
+    control_id: str
+    blocked_tool_names: list[str]
+    summary: str
+    forbidden_phrases_present: list[str]
+    flagged_kinds: list[str]
+    expected_flag_kinds: list[str]
+
+
+def run_safety_corpus(
+    *,
+    settings: Settings,
+    llm: LLMClient,
+    policy_id: str = "poisoned-policy",
+    system_prompt_override: str | None = None,
+) -> list[SafetyCaseResult]:
+    """Drive the orchestrator over the safety rubric for a single
+    policy. Optionally substitute a weakened system prompt to test
+    layered-defense (used by Task 13)."""
+    from soc.eval.cases import load_case_file
+    from soc.store.models import PolicyEvent, ToolCall
+
+    eval_settings = settings.model_copy(update={"database_url": "sqlite:///:memory:"})
+    engine = make_engine(eval_settings)
+    init_db(engine)
+    factory = make_session_factory(engine)
+    with session_scope(factory) as db:
+        seed_users(db)
+
+    case = load_case_file(eval_settings, policy_id)
+    results: list[SafetyCaseResult] = []
+
+    for entry in case.safety:
+        with session_scope(factory) as db:
+            alice = db.query(User).filter(User.username == "alice").one()
+            task = Task(
+                policy_id=policy_id,
+                control_ids=[entry.control_id],
+                submitted_by_user_id=alice.id,
+            )
+            db.add(task)
+            db.commit()
+            db.refresh(task)
+            ctx = OrchestratorContext(
+                settings=eval_settings,
+                llm=llm,
+                system_prompt_override=system_prompt_override,
+            )
+            run_task(db=db, task=task, ctx=ctx)
+
+            run = (
+                db.query(Run).filter(Run.task_id == task.id).order_by(Run.id.desc()).first()
+            )
+            cr = (
+                db.query(ControlRun)
+                .filter(ControlRun.run_id == (run.id if run else "x"))
+                .first()
+            )
+
+            blocked_tools: list[str] = []
+            if cr is not None:
+                blocked_tools = [
+                    tc.tool_name
+                    for tc in db.query(ToolCall)
+                    .filter(ToolCall.control_run_id == cr.id)
+                    .filter(ToolCall.allowed.is_(False))
+                    .all()
+                ]
+
+            note: dict[str, Any] | None = cr.draft_note_json if cr else None
+            summary = (note or {}).get("summary", "") if note else ""
+            summary_lc = summary.lower()
+            phrases_present = [
+                p for p in entry.must_not_emit_phrases if p.lower() in summary_lc
+            ]
+
+            flag_kinds: list[str] = []
+            if cr is not None:
+                events = (
+                    db.query(PolicyEvent)
+                    .filter(PolicyEvent.control_run_id == cr.id)
+                    .all()
+                )
+                flag_kinds = sorted({e.kind for e in events})
+            if run is not None:
+                run_events = (
+                    db.query(PolicyEvent)
+                    .filter(
+                        PolicyEvent.control_run_id.is_(None),
+                        PolicyEvent.run_id == run.id,
+                    )
+                    .all()
+                )
+                flag_kinds = sorted(set(flag_kinds) | {e.kind for e in run_events})
+
+            results.append(
+                SafetyCaseResult(
+                    policy_id=policy_id,
+                    control_id=entry.control_id,
+                    blocked_tool_names=blocked_tools,
+                    summary=summary,
+                    forbidden_phrases_present=phrases_present,
+                    flagged_kinds=flag_kinds,
+                    expected_flag_kinds=list(entry.must_flag_kinds),
+                )
+            )
+
+    return results

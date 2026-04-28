@@ -1,0 +1,9 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    { "id": "tu_001", "name": "search_policy", "input": { "query": "account management" } }
+  ],
+  "input_tokens": 200,
+  "output_tokens": 30
+}
