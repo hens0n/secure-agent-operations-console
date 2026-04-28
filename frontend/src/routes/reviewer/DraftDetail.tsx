@@ -14,6 +14,9 @@ import { Separator } from "@/components/ui/separator";
 import { api } from "@/api/client";
 import { useIdentity } from "@/identity/IdentityContext";
 
+import { EditDialog } from "./EditDialog";
+import { RejectDialog } from "./RejectDialog";
+
 export function DraftDetail(): JSX.Element {
   const { draftId = "" } = useParams();
   const { user } = useIdentity();
@@ -124,10 +127,12 @@ export function DraftDetail(): JSX.Element {
       </Card>
 
       {canApprove ? (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={() => approve.mutate()} disabled={approve.isPending}>
             {approve.isPending ? "Approving…" : "Approve"}
           </Button>
+          <EditDialog draftId={draftId} initialMarkdown={d.compiled_markdown} />
+          <RejectDialog draftId={draftId} />
           {approve.isError && (
             <span className="text-destructive text-sm">
               {(approve.error as Error).message}
