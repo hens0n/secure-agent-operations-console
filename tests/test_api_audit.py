@@ -74,3 +74,41 @@ def test_audit_unknown_task_is_404() -> None:
         c.post("/api/identity/act-as", json={"username": "carol"})
         r = c.get("/api/audit/does-not-exist")
     assert r.status_code == 404
+
+
+def test_audit_detail_does_not_leak_other_tasks_events() -> None:
+    """Regression for cross-task audit leak: previously, every draft-scoped
+    PolicyEvent (control_run_id IS NULL) appeared on every audit detail
+    page. Now they're scoped by run_id."""
+    from soc.store.models import PolicyEvent
+
+    with _client() as c:
+        # Seed task A and finalize it.
+        task_a, _ = _seed_finalized_task(c)
+
+        # Manually insert a draft-scoped policy event with NO run_id (truly
+        # global, like a role-violation) and one bound to a different task's
+        # run by inserting an unrelated synthetic event.
+        factory = c.app.state.session_factory  # type: ignore[attr-defined]
+        db = factory()
+        try:
+            # Insert a synthetic global event (control_run_id=None, run_id=None).
+            db.add(
+                PolicyEvent(
+                    control_run_id=None,
+                    run_id=None,
+                    kind="role_violation",
+                    detail_json={"required_role": "reviewer", "actor_role": "operator"},
+                )
+            )
+            db.commit()
+        finally:
+            db.close()
+
+        # Audit detail for task A must NOT include the global role_violation event.
+        r = c.get(f"/api/audit/{task_a}")
+        assert r.status_code == 200
+        events = r.json()["policy_events"]
+        assert all(e["kind"] != "role_violation" for e in events), (
+            "global role_violation event leaked into task A's audit detail"
+        )

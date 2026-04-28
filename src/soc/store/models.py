@@ -109,6 +109,7 @@ class PolicyEvent(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_new_id)
     control_run_id: Mapped[str | None] = mapped_column(ForeignKey("control_runs.id"), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), nullable=True)
     kind: Mapped[str] = mapped_column(String, nullable=False)
     # M1: tool_blocked | role_violation. M2 adds the rest.
     detail_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)

@@ -197,6 +197,7 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
         db.add(
             PolicyEvent(
                 control_run_id=None,
+                run_id=run.id,
                 kind=f"output_{finding.kind}",
                 detail_json={"excerpt": finding.excerpt},
             )

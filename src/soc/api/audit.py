@@ -73,17 +73,13 @@ def list_audit(
         out: list[AuditListItemOut] = []
         for t in tasks:
             submitter = db.get(User, t.submitted_by_user_id)
-            run = (
-                db.query(Run).filter(Run.task_id == t.id).order_by(Run.id.desc()).first()
-            )
+            run = db.query(Run).filter(Run.task_id == t.id).order_by(Run.id.desc()).first()
             decision: ReviewDecision | None = None
             if run is not None:
                 draft = db.query(Draft).filter(Draft.run_id == run.id).first()
                 if draft is not None:
                     decision = (
-                        db.query(ReviewDecision)
-                        .filter(ReviewDecision.draft_id == draft.id)
-                        .first()
+                        db.query(ReviewDecision).filter(ReviewDecision.draft_id == draft.id).first()
                     )
             decider = db.get(User, decision.actor_user_id) if decision else None
             out.append(
@@ -134,9 +130,7 @@ def get_audit_detail(
             crs = list(db.query(ControlRun).filter(ControlRun.run_id == run.id).all())
             for cr in crs:
                 tcs = list(db.query(ToolCall).filter(ToolCall.control_run_id == cr.id).all())
-                pes = list(
-                    db.query(PolicyEvent).filter(PolicyEvent.control_run_id == cr.id).all()
-                )
+                pes = list(db.query(PolicyEvent).filter(PolicyEvent.control_run_id == cr.id).all())
                 control_runs_out.append(
                     {
                         "control_id": cr.control_id,
@@ -156,18 +150,14 @@ def get_audit_detail(
                             }
                             for t in tcs
                         ],
-                        "policy_events": [
-                            {"kind": p.kind, "detail": p.detail_json} for p in pes
-                        ],
+                        "policy_events": [{"kind": p.kind, "detail": p.detail_json} for p in pes],
                     }
                 )
             draft = db.query(Draft).filter(Draft.run_id == run.id).first()
             if draft is not None:
                 draft_md = draft.compiled_markdown
                 decision = (
-                    db.query(ReviewDecision)
-                    .filter(ReviewDecision.draft_id == draft.id)
-                    .first()
+                    db.query(ReviewDecision).filter(ReviewDecision.draft_id == draft.id).first()
                 )
                 if decision is not None:
                     decider = db.get(User, decision.actor_user_id)
@@ -179,9 +169,16 @@ def get_audit_detail(
                         decided_at=decision.created_at.isoformat(),
                     )
 
-        # Draft-scoped (control_run_id IS NULL) policy events still appear here
+        # Draft-scoped policy events for this run (control_run_id IS NULL but
+        # run_id == this run's id). Role-violation events have both columns
+        # NULL (truly global) and intentionally do not appear in per-task audit.
         run_scoped_pes = (
-            db.query(PolicyEvent).filter(PolicyEvent.control_run_id.is_(None)).all()
+            db.query(PolicyEvent)
+            .filter(
+                PolicyEvent.control_run_id.is_(None),
+                PolicyEvent.run_id == run.id,
+            )
+            .all()
             if run is not None
             else []
         )
