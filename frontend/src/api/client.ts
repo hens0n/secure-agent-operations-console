@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ApproveOutSchema,
   AuditDetailSchema,
+  AuditEventSchema,
   AuditListItemSchema,
   CatalogSchema,
   DraftDetailSchema,
@@ -80,5 +81,11 @@ export const api = {
     ),
 
   listAudit: () => request("/api/audit", undefined, z.array(AuditListItemSchema)),
+  listAuditEvents: (kind?: string) =>
+    request(
+      kind ? `/api/audit/events?kind=${encodeURIComponent(kind)}` : "/api/audit/events",
+      undefined,
+      z.array(AuditEventSchema),
+    ),
   getAudit: (id: string) => request(`/api/audit/${id}`, undefined, AuditDetailSchema),
 };

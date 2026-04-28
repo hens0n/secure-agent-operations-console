@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -32,7 +33,12 @@ export function AuditList(): JSX.Element {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold">Audit log</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Audit log</h2>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/audit/events?kind=role_violation">View global events →</Link>
+        </Button>
+      </div>
       {items.length === 0 ? (
         <p className="text-muted-foreground">No tasks yet.</p>
       ) : (

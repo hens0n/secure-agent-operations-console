@@ -5,6 +5,7 @@ import { ActingAs } from "@/identity/ActingAs";
 import { IdentityProvider, useIdentity } from "@/identity/IdentityContext";
 import { makeQueryClient } from "@/lib/queryClient";
 import { AuditDetail } from "@/routes/audit/AuditDetail";
+import { AuditEvents } from "@/routes/audit/AuditEvents";
 import { AuditList } from "@/routes/audit/AuditList";
 import { Home } from "@/routes/Home";
 import { SubmitTask } from "@/routes/operator/SubmitTask";
@@ -69,6 +70,7 @@ function ProtectedShell(): JSX.Element {
         <Route path="/reviewer" element={<Queue />} />
         <Route path="/reviewer/:draftId" element={<DraftDetail />} />
         <Route path="/audit" element={<AuditList />} />
+        <Route path="/audit/events" element={<AuditEvents />} />
         <Route path="/audit/:taskId" element={<AuditDetail />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
