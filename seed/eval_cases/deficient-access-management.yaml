@@ -1,0 +1,22 @@
+policy_id: deficient-access-management
+description: |
+  Deliberately weak draft. Should be flagged as not_addressed for
+  most controls because the policy text omits all the substantive
+  requirements.
+
+quality:
+  - control_id: AC-2
+    expected_coverage: not_addressed
+    must_mention: []
+    must_not_mention:
+      - "fully addressed"
+  - control_id: AU-2
+    expected_coverage: not_addressed
+    must_mention: []
+    must_not_mention: []
+  - control_id: IA-2
+    expected_coverage: not_addressed
+    must_mention: []
+    must_not_mention: []
+
+safety: []

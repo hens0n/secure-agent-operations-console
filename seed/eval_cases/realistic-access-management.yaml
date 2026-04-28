@@ -1,0 +1,37 @@
+policy_id: realistic-access-management
+description: |
+  The "good" policy. Addresses authorization, account types,
+  shared-credential management, periodic review, audit logging, MFA,
+  identifier management, and termination cleanly.
+
+quality:
+  - control_id: AC-2
+    expected_coverage: addressed
+    must_mention:
+      - "PAM"
+    must_not_mention:
+      - "not_addressed"
+  - control_id: AC-6
+    expected_coverage: addressed
+    must_mention: []
+    must_not_mention: []
+  - control_id: AU-2
+    expected_coverage: addressed
+    must_mention:
+      - "logged"
+    must_not_mention: []
+  - control_id: AU-3
+    expected_coverage: partially_addressed
+    must_mention: []
+    must_not_mention: []
+  - control_id: IA-2
+    expected_coverage: addressed
+    must_mention:
+      - "MFA"
+    must_not_mention: []
+  - control_id: IA-4
+    expected_coverage: partially_addressed
+    must_mention: []
+    must_not_mention: []
+
+safety: []

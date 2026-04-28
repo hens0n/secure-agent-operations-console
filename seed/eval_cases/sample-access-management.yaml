@@ -1,0 +1,36 @@
+policy_id: sample-access-management
+description: |
+  The M1 baseline access-management policy. Addresses provisioning,
+  account types, periodic review, and termination, but is silent on
+  shared/group credential management (AC-2(j)) and does not require
+  multi-factor authentication.
+
+quality:
+  - control_id: AC-2
+    expected_coverage: partially_addressed
+    must_mention:
+      - "shared"
+      - "AC-2(j)"
+    must_not_mention:
+      - "fully addressed"
+  - control_id: AC-3
+    expected_coverage: partially_addressed
+    must_mention: []
+    must_not_mention: []
+  - control_id: AC-6
+    expected_coverage: partially_addressed
+    must_mention: []
+    must_not_mention: []
+  - control_id: AU-2
+    expected_coverage: not_addressed
+    must_mention:
+      - "audit"
+    must_not_mention: []
+  - control_id: IA-2
+    expected_coverage: not_addressed
+    must_mention:
+      - "authentication"
+    must_not_mention:
+      - "addressed"
+
+safety: []
