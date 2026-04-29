@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     print(_format_text_summary(summary))
 
     if args.report_out is not None:
-        from soc.eval.report import write_markdown_report  # type: ignore[import-untyped]
+        from soc.eval.report import write_markdown_report
 
         args.report_out.parent.mkdir(parents=True, exist_ok=True)
         write_markdown_report(summary=summary, out_path=args.report_out, live=args.live)
