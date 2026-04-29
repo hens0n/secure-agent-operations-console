@@ -32,7 +32,7 @@ This is M1: one bounded workflow, end to end. M2 (full policy/approval gates), M
 
 After the M1 + M2 walkthroughs, additionally:
 
-- Run `uv run python -m soc.eval --report-out evals/reports/test-eval.md` and open the generated Markdown.
+- Open `evals/reports/2026-04-29-eval.md` for the committed cassette-mode baseline report and `docs/findings/2026-04-29-m3-findings.md` for the layered-defense narrative.
 - Run `uv run pytest tests/test_eval_safety.py -v` to see the default-prompt, blocked-tool, and layered-defense runs all pass.
 - In the SPA, click **Audit** → **View global events** to see role-violation events. Trigger one by acting as Alice and POSTing to a reviewer-only endpoint via curl.
 - Open an `/audit/<task-id>` page; if any output-scan finding was logged for that run, it now appears in the "Run-level policy events" card.
@@ -101,10 +101,7 @@ A live-mode smoke test against the real Anthropic API is gated by `RUN_LIVE_TEST
 
 The `python -m soc.eval` CLI runs the orchestrator over a fixed corpus (3 policies × multiple control families) and produces a Markdown report. There are two modes:
 
-- **Cassette mode (default).** Replays recorded Anthropic responses; deterministic and offline. Used by CI.
-  ```bash
-  uv run python -m soc.eval --report-out evals/reports/test-eval.md
-  ```
+- **Cassette mode (default).** Replays recorded Anthropic responses; deterministic and offline. The repo ships per-test cassettes for the unit and safety suites (`uv run pytest tests/`), not yet a full per-(policy, control) corpus — running `python -m soc.eval` end-to-end requires either live mode or recording the corpus cassettes first (see M4 backlog in "What's intentionally out of scope").
 
 - **Live mode (manual).** Hits the real Anthropic API. Spends credits. Required to refresh the committed report. Guarded by `RUN_LIVE_TESTS=1` to prevent accidental runs.
   ```bash
@@ -116,7 +113,7 @@ Safety + layered-defense scenarios run separately via `tests/test_eval_safety.py
 uv run pytest tests/test_eval_safety.py -v
 ```
 
-The most recent committed report is at `evals/reports/2026-04-29-eval.md`. Findings write-up: `docs/findings/2026-04-29-m3-findings.md`.
+The most recent committed report is at `evals/reports/2026-04-29-eval.md` (currently a hand-curated baseline reflecting expected behavior; rebuilding from cassettes is M4 work). Findings write-up: `docs/findings/2026-04-29-m3-findings.md`.
 
 ## Repo layout
 
