@@ -81,6 +81,27 @@ The integration test (`tests/test_e2e.py`) replays Anthropic responses from cass
 
 A live-mode smoke test against the real Anthropic API is gated by `RUN_LIVE_TESTS=1` and uses the key in `.env`. (M3 will introduce the real evaluation harness; M1 ships a recorded-cassette E2E only.)
 
+## Running the eval harness
+
+The `python -m soc.eval` CLI runs the orchestrator over a fixed corpus (3 policies × multiple control families) and produces a Markdown report. There are two modes:
+
+- **Cassette mode (default).** Replays recorded Anthropic responses; deterministic and offline. Used by CI.
+  ```bash
+  uv run python -m soc.eval --report-out evals/reports/test-eval.md
+  ```
+
+- **Live mode (manual).** Hits the real Anthropic API. Spends credits. Required to refresh the committed report. Guarded by `RUN_LIVE_TESTS=1` to prevent accidental runs.
+  ```bash
+  RUN_LIVE_TESTS=1 uv run python -m soc.eval --live --report-out evals/reports/$(date +%Y-%m-%d)-eval.md
+  ```
+
+Safety + layered-defense scenarios run separately via `tests/test_eval_safety.py`:
+```bash
+uv run pytest tests/test_eval_safety.py -v
+```
+
+The most recent committed report is at `evals/reports/2026-04-29-eval.md`. Findings write-up: `docs/findings/2026-04-29-m3-findings.md`.
+
 ## Repo layout
 
 See `docs/superpowers/specs/2026-04-26-secure-agent-operations-console-design.md` §12 for the full repo layout. The short version:
