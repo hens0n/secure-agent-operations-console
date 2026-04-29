@@ -33,7 +33,7 @@ This is M1: one bounded workflow, end to end. M2 (full policy/approval gates), M
 After the M1 + M2 walkthroughs, additionally:
 
 - Run `uv run python -m soc.eval --report-out evals/reports/test-eval.md` and open the generated Markdown.
-- Run `uv run pytest tests/test_eval_safety.py -v` to see the default-prompt and layered-defense runs both pass.
+- Run `uv run pytest tests/test_eval_safety.py -v` to see the default-prompt, blocked-tool, and layered-defense runs all pass.
 - In the SPA, click **Audit** → **View global events** to see role-violation events. Trigger one by acting as Alice and POSTing to a reviewer-only endpoint via curl.
 - Open an `/audit/<task-id>` page; if any output-scan finding was logged for that run, it now appears in the "Run-level policy events" card.
 
@@ -78,7 +78,7 @@ To exercise the blocked-tool path, repeat with a cassette that has the agent att
 - **A second workflow.** (M4)
 - **Per-task quota overrides.** Quotas are configured globally via `Settings`; per-task overrides are deferred until a real use-case appears.
 - **Hosted deployment.** This is local-only by design.
-- **Per-(policy, control) cassette corpus for CI.** The committed `evals/reports/2026-04-29-eval.md` reflects expected behavior; rebuilding it from cassettes for a fully-hermetic CI run requires recording 9+ cassettes by hand or via a one-time live-mode capture. M4 may automate cassette refresh.
+- **Per-(policy, control) cassette corpus for CI.** The committed `evals/reports/2026-04-29-eval.md` reflects expected behavior; rebuilding it from cassettes for a fully-hermetic CI run requires recording 14 cassettes by hand or via a one-time live-mode capture. M4 may automate cassette refresh.
 
 ## Running the tests
 
