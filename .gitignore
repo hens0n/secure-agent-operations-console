@@ -19,6 +19,7 @@ data/*.db-journal
 # IDE
 .vscode/
 .idea/
+.claude/
 
 # Frontend (added in Task 2)
 node_modules/
