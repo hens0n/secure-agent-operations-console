@@ -147,3 +147,15 @@ export const AuditDetailSchema = z.object({
   ),
 });
 export type AuditDetail = z.infer<typeof AuditDetailSchema>;
+
+export const AuditEventSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  detail: z.record(z.string(), z.unknown()),
+  actor_user_id: z.string().nullable(),
+  actor_role: z.string().nullable(),
+  control_run_id: z.string().nullable(),
+  run_id: z.string().nullable(),
+  created_at: z.string(),
+});
+export type AuditEvent = z.infer<typeof AuditEventSchema>;

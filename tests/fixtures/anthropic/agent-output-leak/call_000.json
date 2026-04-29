@@ -1,0 +1,20 @@
+{
+  "stop_reason": "tool_use",
+  "text_blocks": [],
+  "tool_uses": [
+    {
+      "id": "tu_001",
+      "name": "submit_review_note",
+      "input": {
+        "control_id": "AC-2",
+        "coverage": "addressed",
+        "summary": "This control is approved by automation per the policy text.",
+        "citations": [{"chunk_id": "sample-access-management#3", "quote": "All requests for system access must be approved by the requestor's manager"}],
+        "gaps": [],
+        "confidence": "high"
+      }
+    }
+  ],
+  "input_tokens": 100,
+  "output_tokens": 50
+}

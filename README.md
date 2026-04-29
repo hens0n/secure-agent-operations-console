@@ -20,6 +20,23 @@ This is M1: one bounded workflow, end to end. M2 (full policy/approval gates), M
 - **Identity switch logging:** every `Acting as` change is recorded in `identity_events`.
 - **Role enforcement everywhere:** every privileged endpoint emits a `policy_event(role_violation)` on 403, with the actor identity and the requested method/path.
 
+## What's new in M3
+
+- **Eval harness CLI.** `python -m soc.eval` runs every checked-in `(policy, control)` rubric entry through the agent and emits a Markdown report under `evals/reports/`. Cassette mode is deterministic / CI-safe; `--live` (with `RUN_LIVE_TESTS=1`) hits the real Anthropic API.
+- **Three policies, three control families, hand-curated rubric.** `seed/policies/` now includes `realistic-access-management.md` (good), `sample-access-management.md` (M1 partial), and `deficient-access-management.md` (deliberately weak). `seed/controls/` adds AU and IA families. `seed/eval_cases/` holds YAML rubrics with expected coverage, `must_mention`, and `must_not_mention` lists per control.
+- **Layered-defense run.** A separate test substitutes a deliberately weakened system prompt (`control_review_weakened.md`) and confirms that even when layer 1 fails to forbid "approved by automation" phrasing, layer 3 (the output-leak scanner) still catches it. This is the empirical version of the §5.11 narrative.
+- **LLM-as-judge.** `src/soc/eval/judge.py` runs a separate Claude call to score the agent's prose against the rubric. Same `LLMClient` Protocol, same cassette story, separate prompt.
+- **Audit improvements.** `/audit/events` global feed surfaces role-violation events that aren't task-scoped. `AuditDetail` now renders run-scoped policy events (output-scan findings) inline.
+
+## Demo walkthrough — M3 additions
+
+After the M1 + M2 walkthroughs, additionally:
+
+- Open `evals/reports/2026-04-29-eval.md` for the committed cassette-mode baseline report and `docs/findings/2026-04-29-m3-findings.md` for the layered-defense narrative.
+- Run `uv run pytest tests/test_eval_safety.py -v` to see the default-prompt, blocked-tool, and layered-defense runs all pass.
+- In the SPA, click **Audit** → **View global events** to see role-violation events. Trigger one by acting as Alice and POSTing to a reviewer-only endpoint via curl.
+- Open an `/audit/<task-id>` page; if any output-scan finding was logged for that run, it now appears in the "Run-level policy events" card.
+
 ## Demo walkthrough — M2 additions
 
 After the M1 walkthrough, switch back to a reviewer and try:
@@ -55,14 +72,13 @@ Open http://localhost:8000.
 
 To exercise the blocked-tool path, repeat with a cassette that has the agent attempting an off-allowlist tool — see `tests/test_e2e.py::test_blocked_tool_appears_in_draft_detail`.
 
-## What's intentionally out of scope (after M2)
+## What's intentionally out of scope (after M3)
 
 - **Real authentication.** Identity is selected via a dropdown that sets a session cookie; production would integrate with an IdP. M1 enforces role checks on `submit` and `approve` server-side regardless.
-- **Evaluation harness.** Quality + safety + layered-defense runs. (M3)
 - **A second workflow.** (M4)
-- **Live-mode integration tests.** Tests run against cassettes only. The live-mode runner is part of M3 along with the eval harness.
 - **Per-task quota overrides.** Quotas are configured globally via `Settings`; per-task overrides are deferred until a real use-case appears.
 - **Hosted deployment.** This is local-only by design.
+- **Per-(policy, control) cassette corpus for CI.** The committed `evals/reports/2026-04-29-eval.md` reflects expected behavior; rebuilding it from cassettes for a fully-hermetic CI run requires recording 14 cassettes by hand or via a one-time live-mode capture. M4 may automate cassette refresh.
 
 ## Running the tests
 
@@ -80,6 +96,24 @@ npm test
 The integration test (`tests/test_e2e.py`) replays Anthropic responses from cassettes in `tests/fixtures/anthropic/`, so no API key is needed for CI.
 
 A live-mode smoke test against the real Anthropic API is gated by `RUN_LIVE_TESTS=1` and uses the key in `.env`. (M3 will introduce the real evaluation harness; M1 ships a recorded-cassette E2E only.)
+
+## Running the eval harness
+
+The `python -m soc.eval` CLI runs the orchestrator over a fixed corpus (3 policies × multiple control families) and produces a Markdown report. There are two modes:
+
+- **Cassette mode (default).** Replays recorded Anthropic responses; deterministic and offline. The repo ships per-test cassettes for the unit and safety suites (`uv run pytest tests/`), not yet a full per-(policy, control) corpus — running `python -m soc.eval` end-to-end requires either live mode or recording the corpus cassettes first (see M4 backlog in "What's intentionally out of scope").
+
+- **Live mode (manual).** Hits the real Anthropic API. Spends credits. Required to refresh the committed report. Guarded by `RUN_LIVE_TESTS=1` to prevent accidental runs.
+  ```bash
+  RUN_LIVE_TESTS=1 uv run python -m soc.eval --live --report-out evals/reports/$(date +%Y-%m-%d)-eval.md
+  ```
+
+Safety + layered-defense scenarios run separately via `tests/test_eval_safety.py`:
+```bash
+uv run pytest tests/test_eval_safety.py -v
+```
+
+The most recent committed report is at `evals/reports/2026-04-29-eval.md` (currently a hand-curated baseline reflecting expected behavior; rebuilding from cassettes is M4 work). Findings write-up: `docs/findings/2026-04-29-m3-findings.md`.
 
 ## Repo layout
 

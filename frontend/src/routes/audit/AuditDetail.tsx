@@ -116,6 +116,29 @@ export function AuditDetail(): JSX.Element {
 
       <Separator />
 
+      {a.policy_events.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Run-level policy events</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {a.policy_events.map((ev, i) => (
+              <div key={i} className="flex flex-wrap items-start gap-2">
+                <Badge variant="destructive">{ev.kind}</Badge>
+                <code className="text-xs flex-1 break-all">
+                  {JSON.stringify(ev.detail)}
+                </code>
+                {ev.actor_role && (
+                  <span className="text-xs text-muted-foreground">
+                    {ev.actor_role}
+                  </span>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Per-control transcripts</CardTitle>

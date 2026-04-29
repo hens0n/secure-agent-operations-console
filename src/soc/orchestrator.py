@@ -33,6 +33,7 @@ log = structlog.get_logger(__name__)
 class OrchestratorContext:
     settings: Settings
     llm: LLMClient
+    system_prompt_override: str | None = None
 
 
 def _serialize_message(m: Message) -> dict[str, Any]:
@@ -88,7 +89,11 @@ def run_task(*, db: Session, task: Task, ctx: OrchestratorContext) -> Run:
     registry.register(make_search_policy(index))
     registry.register(make_lookup_control(corpus))
 
-    system_prompt = load_prompt("control_review")
+    system_prompt = (
+        ctx.system_prompt_override
+        if ctx.system_prompt_override is not None
+        else load_prompt("control_review")
+    )
 
     now = datetime.now(UTC)
     run = Run(task_id=task.id, status="running", started_at=now)

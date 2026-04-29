@@ -36,3 +36,13 @@ def test_seeded_ac_family_has_expected_controls(settings: Settings) -> None:
     family = load_control_family(settings, "AC")
     ids = [c["id"] for c in family["controls"]]
     assert {"AC-2", "AC-3", "AC-6"}.issubset(ids)
+
+
+def test_seeded_au_and_ia_families_exist(settings: Settings) -> None:
+    families = list_control_families(settings)
+    assert "AU" in families
+    assert "IA" in families
+    au = load_control_family(settings, "AU")
+    ia = load_control_family(settings, "IA")
+    assert {c["id"] for c in au["controls"]} == {"AU-2", "AU-3"}
+    assert {c["id"] for c in ia["controls"]} == {"IA-2", "IA-4"}

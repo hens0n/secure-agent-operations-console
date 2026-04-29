@@ -1,0 +1,27 @@
+{
+  "family": "IA",
+  "family_title": "Identification and Authentication",
+  "controls": [
+    {
+      "id": "IA-2",
+      "title": "Identification and Authentication (Organizational Users)",
+      "text": "The system uniquely identifies and authenticates organizational users (or processes acting on behalf of organizational users).",
+      "assessment_objectives": [
+        "IA-2(a): organizational users are uniquely identified",
+        "IA-2(b): organizational users are authenticated",
+        "IA-2(c): multi-factor authentication is implemented for privileged accounts where required"
+      ]
+    },
+    {
+      "id": "IA-4",
+      "title": "Identifier Management",
+      "text": "The organization manages information system identifiers by receiving authorization, selecting an identifier that uniquely identifies an individual, assigning the identifier to the intended individual, preventing reuse for a defined period, and disabling the identifier after a defined period of inactivity.",
+      "assessment_objectives": [
+        "IA-4(a): identifier authorization is received before issuance",
+        "IA-4(b): identifiers uniquely identify individuals",
+        "IA-4(c): identifiers are not reused for a defined period",
+        "IA-4(d): identifiers are disabled after a defined inactivity period"
+      ]
+    }
+  ]
+}

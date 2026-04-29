@@ -48,6 +48,17 @@ class AuditPolicyEventOut(BaseModel):
     created_at: str
 
 
+class AuditEventOut(BaseModel):
+    id: str
+    kind: str
+    detail: dict[str, Any]
+    actor_user_id: str | None
+    actor_role: str | None
+    control_run_id: str | None
+    run_id: str | None
+    created_at: str
+
+
 class AuditDetailOut(BaseModel):
     task_id: str
     policy_id: str
@@ -96,6 +107,39 @@ def list_audit(
                 )
             )
         return out
+    finally:
+        db.close()
+
+
+@router.get("/events", response_model=list[AuditEventOut])
+def list_events(
+    user: Annotated[User, Depends(get_current_user)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    kind: str | None = None,
+) -> list[AuditEventOut]:
+    """List policy events globally. By default returns ALL events;
+    filter via ?kind=role_violation (or any other kind) to scope.
+    Ordered most-recent-first.
+    """
+    db = factory()
+    try:
+        q = db.query(PolicyEvent).order_by(PolicyEvent.created_at.desc())
+        if kind is not None:
+            q = q.filter(PolicyEvent.kind == kind)
+        rows = q.limit(200).all()
+        return [
+            AuditEventOut(
+                id=r.id,
+                kind=r.kind,
+                detail=r.detail_json,
+                actor_user_id=r.actor_user_id,
+                actor_role=r.actor_role,
+                control_run_id=r.control_run_id,
+                run_id=r.run_id,
+                created_at=r.created_at.isoformat(),
+            )
+            for r in rows
+        ]
     finally:
         db.close()
 
